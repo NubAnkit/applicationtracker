@@ -1,0 +1,133 @@
+# Application Tracker — Spec
+
+A personal job-application tracker that replaces a manually maintained spreadsheet. Single user, usable from multiple computers and a phone, with a cozy pixel-art farm-game look.
+
+## Goals
+
+1. Fast data entry — paste a job URL and have the fields filled in.
+2. See where every application stands, and how it got there (status history).
+3. Summarize progress with charts (later).
+
+## Stack
+
+| Layer | Choice |
+|---|---|
+| Runtime | Node.js 24 |
+| Server | Express 5. One file, `server/server.js`, holds all `/api/*` routes and serves the built frontend as static files — one service runs everything. Plain JavaScript. |
+| Database | Turso (hosted SQLite) via `@libsql/client`. If `TURSO_DATABASE_URL` is unset, the same client uses a local SQLite file, so local dev needs no setup. Schema changes are plain `CREATE TABLE IF NOT EXISTS` / `ALTER TABLE` calls run on startup. No ORM, no migration tool. |
+| Frontend | React + TypeScript, built with Vite into `client/dist`. Installable as a PWA. |
+| AI autofill | Claude API via `@anthropic-ai/sdk`, model `claude-haiku-5-5`. Called only from the server. |
+| Hosting | Render free web service, built from a multi-stage Dockerfile (build client → Node runtime), configured in `render.yaml`. Every push to `main` deploys. |
+| Secrets | Render dashboard env vars in production; gitignored `server/.env` locally, loaded with `node --env-file=.env`. |
+
+Server dependencies: `express`, `@libsql/client`, `@anthropic-ai/sdk`.
+
+### Environment variables
+
+| Name | Purpose |
+|---|---|
+| `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | Turso connection (unset locally → local SQLite file) |
+| `ANTHROPIC_API_KEY` | Claude API key (from console.anthropic.com — separate from a Claude Pro subscription) |
+| `APP_PASSWORD`, `SESSION_SECRET` | Password gate (added before first deploy) |
+| `PORT` | Server port (Render sets this) |
+
+## Repo layout
+
+```
+client/          Vite React TS app
+server/
+  server.js      all /api/* routes + static serving of client/dist
+  .env           gitignored
+Dockerfile
+render.yaml
+```
+
+In development, Vite's dev server proxies `/api/*` to Express.
+
+## Pipeline stages (crop growth)
+
+Stages are editable later; start with these. Each has a crop-growth metaphor used for its icon.
+
+| Key | Label | Crop metaphor | Open/closed |
+|---|---|---|---|
+| `wishlist` | Wishlist | Seed packet | open |
+| `applied` | Applied | Seed planted | open |
+| `oa` | OA | Sprout | open |
+| `screen` | Recruiter Screen | Seedling | open |
+| `interviewing` | Interviewing | Growing plant | open |
+| `offer` | Offer | Harvest 🌾 | closed |
+| `rejected` | Rejected | Withered | closed |
+| `ghosted` | Ghosted | Weeds | closed |
+| `withdrawn` | Withdrawn | Empty plot | closed |
+
+## Data model
+
+```
+applications   id, company, position, location, work_mode (remote|hybrid|onsite),
+               link, status, applied_date, notes, account_email,
+               created_at, updated_at
+status_history id, application_id, status, changed_at
+events         id, application_id, type (oa|interview|deadline|other), title,
+               due_at, done
+```
+
+- No passwords are stored. `account_email` records which login was used on a company portal.
+- Whenever an application's status changes (including creation), the server inserts a `status_history` row. The client never writes history directly.
+
+## API
+
+```
+GET    /api/applications
+POST   /api/applications
+PATCH  /api/applications/:id
+DELETE /api/applications/:id
+GET    /api/applications/:id/history
+
+GET    /api/events                      (optionally ?application_id=)
+POST   /api/events
+PATCH  /api/events/:id
+DELETE /api/events/:id
+
+POST   /api/autofill    { url } | { text }  →  suggested fields
+POST   /api/login, /api/logout          (password gate, before deploy)
+```
+
+### Autofill flow
+
+1. User pastes a job URL.
+2. Server fetches the page and strips it to text.
+3. Server sends the text to `claude-haiku-5-5` with structured output to extract company, position, location, work mode, and any deadlines.
+4. Client shows a prefilled form; the user reviews and saves. Nothing is saved automatically.
+5. If the page can't be read (JS-rendered sites like Workday/Oracle), the user pastes the job description text instead.
+
+## Auth
+
+None during local development. **Before the first Render deploy**, add a password gate: a single `APP_PASSWORD`, and on login the server sets a signed (HMAC via Node `crypto`), httpOnly session cookie lasting ~30 days. All `/api/*` routes except login require it — especially `/api/autofill`, which spends Claude credits.
+
+## Views (in build priority)
+
+1. **Table** — columns: Company, Position, Location, Status, Applied, Next Deadline, Link. Inline status change, sort/filter by status/company/date, search. Row click opens a detail panel (notes, status timeline, events). "+ Add Application" opens URL autofill or manual entry. On phones, rows become stacked cards.
+2. **Dashboard** ("harvest report") — funnel/Sankey through stages, applications per week, response rate, time-to-response.
+3. **Upcoming** ("bulletin board") — OA deadlines and interviews sorted by urgency.
+
+## Look & feel
+
+Cozy farm-game inspired, **original** pixel-art styling — no copied game assets, fonts, or UI.
+
+- Palette: warm wood browns, cream parchment, soft greens, golden accents.
+- Chunky pixel-bordered wooden panels drawn in CSS.
+- Pixel font (e.g. Pixelify Sans) for headings/buttons; a readable font for table data.
+- Crop-growth icons for stages.
+- Later: night theme (dark mode) with fireflies.
+
+## Build order
+
+1. Scaffold: Vite React TS client, Express server, Turso/SQLite schema.
+2. Cozy UI foundation: palette, panels, fonts, crop-stage icons.
+3. Table view: CRUD, status history, detail panel.
+4. URL autofill (Haiku), with pasted-text fallback.
+5. Password gate → deploy to Render.
+6. Dashboard.
+7. Upcoming.
+
+Note: Render's free tier sleeps after ~15 min idle; first load afterwards takes ~30–60s.
