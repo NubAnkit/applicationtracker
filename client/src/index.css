@@ -726,6 +726,35 @@ main {
   gap: 10px;
 }
 
+.autofill__row--end {
+  justify-content: flex-end;
+}
+
+.autofill__modes {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.autofill__mode {
+  padding: 4px 12px;
+  font-size: 0.95rem;
+  color: var(--ink-soft);
+  background: transparent;
+  border: 0;
+  border-bottom: var(--px) solid transparent;
+  cursor: pointer;
+}
+
+.autofill__mode:hover {
+  color: var(--ink);
+}
+
+.autofill__mode--active {
+  color: var(--leaf-dark);
+  border-bottom-color: var(--leaf);
+}
+
 .autofill__row .input {
   flex: 1 1 240px;
   width: auto;

@@ -38,7 +38,7 @@ export interface AppEvent {
 }
 
 export interface AutofillResult {
-  source: 'greenhouse' | 'jobposting' | 'page-title'
+  source: 'greenhouse' | 'jobposting' | 'page-title' | 'claude'
   fields: Pick<ApplicationInput, 'company' | 'position' | 'location' | 'work_mode'>
   deadline: string | null // YYYY-MM-DD
 }

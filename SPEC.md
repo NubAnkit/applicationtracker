@@ -103,7 +103,11 @@ Free extraction runs first, with no AI and no API key needed:
 3. Client prefills the form and says which source was used; the user reviews and saves. Nothing is saved automatically. If the posting has a deadline (`validThrough` / `application_deadline`), the user can add it as an event.
 4. Server-side fetching refuses private/internal addresses on every redirect hop.
 
-**Planned:** a Claude fallback (`claude-haiku-5-5`) for pages where the free path finds nothing, and for pasted job-description text. Only enabled when `ANTHROPIC_API_KEY` is set.
+**Claude fallback** (`claude-haiku-5-5`, structured JSON output, effort `low`), only when `ANTHROPIC_API_KEY` is set:
+- **Paste description:** the add form offers a "Paste description" tab; the pasted text goes straight to Claude. Works for any site, including JS-rendered ones, since the user copies text their browser already rendered.
+- **Link fallback:** if the free path only got a partial result (page-title source, or missing company/position) and the page has readable text, the stripped page text goes to Claude. JS-rendered shells (e.g. Oracle) have no text, so they stay on the free result. If Claude says the page isn't a job posting, title guesses are dropped.
+- Page text is untrusted: the system prompt tells Claude to treat it as data only.
+- `GET /api/features` reports `{ claude: boolean }` so the client only shows the paste tab when a key is configured.
 
 ## Auth
 
@@ -130,7 +134,7 @@ Cozy farm-game inspired, **original** pixel-art styling — no copied game asset
 1. ✅ Scaffold: Vite React TS client, Express server, Turso/SQLite schema.
 2. ✅ Cozy UI foundation: palette, panels, fonts, crop-stage icons.
 3. ✅ Table view: CRUD, status history, detail panel.
-4. ✅ URL autofill — free extraction. (Claude fallback for pasted text: later, needs an API key.)
+4. ✅ Autofill — free extraction from links, plus Claude for pasted descriptions and partial pages.
 5. Password gate → deploy to Render.
 6. Dashboard.
 7. Upcoming.

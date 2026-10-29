@@ -26,5 +26,6 @@ export const api = {
   updateEvent: (id: number, data: EventInput) => request<AppEvent>(`/events/${id}`, send('PATCH', data)),
   deleteEvent: (id: number) => request<void>(`/events/${id}`, { method: 'DELETE' }),
 
-  autofill: (url: string) => request<AutofillResult>('/autofill', send('POST', { url })),
+  features: () => request<{ claude: boolean }>('/features'),
+  autofill: (input: { url: string } | { text: string }) => request<AutofillResult>('/autofill', send('POST', input)),
 }
