@@ -525,34 +525,43 @@ main {
 .th-inner {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
+  line-height: 1.2;
+  vertical-align: middle;
+}
+
+.glyph {
+  display: block;
+  flex-shrink: 0;
 }
 
 .filter {
   position: relative;
-  display: inline-block;
+  display: inline-flex;
 }
 
 .filter__button {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 3px 5px;
+  gap: 6px;
+  padding: 4px 5px;
   font-size: 0.9rem;
-  color: var(--ink-soft);
+  line-height: 1.2;
+  color: var(--wood-light);
   background: transparent;
   border: 0;
   cursor: pointer;
 }
 
-.filter__button:hover {
+.filter__button:hover,
+.filter__button[aria-expanded='true'] {
   color: var(--ink);
   background: var(--parchment-dark);
 }
 
 .filter__button--labeled {
   padding: 6px 10px;
-  color: var(--ink);
+  color: var(--ink-soft);
   background: var(--paper);
   box-shadow:
     0 -2px 0 0 var(--wood),
@@ -757,8 +766,12 @@ main {
 }
 
 .th-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 0;
   font-size: inherit;
+  line-height: 1.2;
   color: var(--ink-soft);
   background: none;
   border: 0;

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { PixelGlyph } from './PixelGlyph'
 
 export interface FilterOption<K extends string> {
   key: K
@@ -50,7 +51,7 @@ export function FilterMenu<K extends string>({ label, options, selected, onChang
           setOpen((o) => !o)
         }}
       >
-        <FunnelIcon />
+        <PixelGlyph glyph="funnel" />
         {showLabel && <span>{label}</span>}
         {active && <span className="filter__count">{selected.length}</span>}
       </button>
@@ -79,15 +80,5 @@ export function FilterMenu<K extends string>({ label, options, selected, onChang
         </div>
       )}
     </div>
-  )
-}
-
-// 7x7 pixel funnel that follows the text color.
-function FunnelIcon() {
-  const rows = ['#######', '.#####.', '..###..', '..###..', '...#...', '...#...', '...#...']
-  return (
-    <svg width="14" height="14" viewBox="0 0 7 7" shapeRendering="crispEdges" aria-hidden="true">
-      {rows.flatMap((row, y) => [...row].map((c, x) => (c === '#' ? <rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} fill="currentColor" /> : null)))}
-    </svg>
   )
 }

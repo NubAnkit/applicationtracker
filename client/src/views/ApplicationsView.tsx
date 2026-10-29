@@ -7,6 +7,7 @@ import { DueLabel } from '../components/DueLabel'
 import { FilterMenu, type FilterOption } from '../components/FilterMenu'
 import { Modal } from '../components/Modal'
 import { Panel } from '../components/Panel'
+import { PixelGlyph } from '../components/PixelGlyph'
 import { StatusSelect } from '../components/StatusSelect'
 import { formatDay } from '../format'
 import { STAGES, STAGE_BY_KEY, type StageKey } from '../stages'
@@ -111,7 +112,7 @@ export function ApplicationsView() {
       <span className="th-inner">
         <button className="th-sort" onClick={() => toggleSort(key)}>
           {label}
-          <span aria-hidden="true">{sort.key === key ? (sort.dir === 1 ? ' ▲' : ' ▼') : ''}</span>
+          {sort.key === key && <PixelGlyph glyph={sort.dir === 1 ? 'arrowUp' : 'arrowDown'} />}
         </button>
         {filter}
       </span>
@@ -165,7 +166,7 @@ export function ApplicationsView() {
               onClick={() => setSort((s) => ({ ...s, dir: s.dir === 1 ? -1 : 1 }))}
               aria-label={sort.dir === 1 ? 'Sorted ascending' : 'Sorted descending'}
             >
-              {sort.dir === 1 ? '▲' : '▼'}
+              <PixelGlyph glyph={sort.dir === 1 ? 'arrowUp' : 'arrowDown'} scale={3} />
             </button>
           </div>
         </div>

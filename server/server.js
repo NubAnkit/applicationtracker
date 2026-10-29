@@ -84,8 +84,9 @@ const APPLICATION_SELECT = `
 // ---------- Autofill ----------
 // Free extraction from job pages, without AI. Sources, in order:
 //   1. Greenhouse's public jobs API (Greenhouse pages don't embed job data)
-//   2. schema.org JobPosting JSON-LD embedded in the page (Lever, Workday, many career sites)
-//   3. The page's og:title / og:site_name as a last resort
+//   2. Apple's embedded router data (jobs.apple.com)
+//   3. schema.org JobPosting JSON-LD embedded in the page (Lever, Workday, many career sites)
+//   4. The page's description and title as a last resort
 
 const BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Safari/537.36';
 const MAX_PAGE_BYTES = 5_000_000;
@@ -234,17 +235,66 @@ function fromPage(url, html) {
     };
   }
 
-  // Last resort: page metadata. Titles like "Company - Position" are split.
-  const siteName = stripSiteSuffix(metaContent(html, 'og:site_name'));
-  let position = metaContent(html, 'og:title') ?? clean(html.match(/<title[^>]*>([^<]*)/i)?.[1]);
-  let company = siteName;
-  const split = position?.match(/^(.+?)\s+[-|–]\s+(.+)$/);
-  if (split && !company) [, company, position] = split;
-  return { source: 'page-title', fields: { company, position }, deadline: null };
+  return { source: 'page-title', fields: fromMetadata(html), deadline: null };
+}
+
+// Last resort: guess company and position from the page's description and title.
+function fromMetadata(html) {
+  // "Apply for a Software Engineer job at Apple."
+  const desc = metaContent(html, 'og:description') ?? metaContent(html, 'description');
+  const applyFor = desc?.match(/apply (?:for|to) (?:an? |the )?(.+?) (?:job|role|position|opening) at (.+?)(?:[.!]|$)/i);
+  if (applyFor) return { position: applyFor[1], company: applyFor[2] };
+
+  const title = metaContent(html, 'og:title') ?? clean(html.match(/<title[^>]*>([^<]*)/i)?.[1]);
+  if (!title) return { company: stripSiteSuffix(metaContent(html, 'og:site_name')) };
+
+  // "Job Application for Software Engineer at Discord"
+  const jobAppFor = title.match(/^job application for (.+) at (.+)$/i);
+  if (jobAppFor) return { position: jobAppFor[1], company: jobAppFor[2] };
+
+  // "Software Engineer - CoreOS - Jobs - Careers at Apple": drop site segments, take the company from "Careers at X".
+  let company = stripSiteSuffix(metaContent(html, 'og:site_name'));
+  const segments = title.split(/\s+[-|–]\s+/).filter((seg) => {
+    const careersAt = seg.match(/^careers? (?:at|@) (.+)$/i);
+    if (careersAt) company ??= careersAt[1];
+    return !careersAt && !/^(jobs?|careers?|job details|job board)$/i.test(seg);
+  });
+  // With no other company hint, "Company - Position" is the common two-part form.
+  if (!company && segments.length === 2) return { company: segments[0], position: segments[1] };
+  return { company, position: segments.join(' - ') || null };
+}
+
+// Apple's job pages embed their data as router hydration JSON.
+function fromApple(url, html) {
+  if (url.hostname !== 'jobs.apple.com') return null;
+  const m = html.match(/window\.__staticRouterHydrationData\s*=\s*JSON\.parse\(("(?:[^"\\]|\\.)*")\)/);
+  if (!m) return null;
+  try {
+    const job = JSON.parse(JSON.parse(m[1]))?.loaderData?.jobDetails?.jobsData;
+    if (!job?.postingTitle) return null;
+    const loc = job.locations?.[0];
+    const place = loc && joinPlace(loc.city ?? loc.name, loc.countryName === 'United States' ? loc.stateProvince : loc.countryName);
+    return {
+      source: 'jobposting',
+      fields: {
+        company: 'Apple',
+        position: clean(job.postingTitle),
+        location: place && job.locations.length > 1 ? `${place} (+${job.locations.length - 1} more)` : place,
+        work_mode: job.homeOffice ? 'remote' : null,
+      },
+      deadline: null,
+    };
+  } catch {
+    return null;
+  }
 }
 
 async function autofill(url) {
-  const result = (await fromGreenhouse(url)) ?? fromPage(url, (await (await fetchPublic(url)).text()).slice(0, MAX_PAGE_BYTES));
+  let result = await fromGreenhouse(url);
+  if (!result) {
+    const html = (await (await fetchPublic(url)).text()).slice(0, MAX_PAGE_BYTES);
+    result = fromApple(url, html) ?? fromPage(url, html);
+  }
   // Drop empty fields so the client only overwrites what was found.
   result.fields = Object.fromEntries(Object.entries(result.fields).filter(([, v]) => v));
   return result;

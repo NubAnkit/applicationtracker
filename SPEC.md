@@ -97,8 +97,9 @@ Free extraction runs first, with no AI and no API key needed:
 1. User pastes a job URL in the add form.
 2. Server tries, in order:
    - **Greenhouse public API** for `greenhouse.io` job links (their pages don't embed job data).
+   - **Apple's embedded router data** for `jobs.apple.com` (no JSON-LD there).
    - **schema.org `JobPosting` JSON-LD** embedded in the page (Lever, Workday, many career sites). Workday's `hiringOrganization` is an internal legal entity, so the company comes from the subdomain instead.
-   - **Page metadata** (`og:title`, `og:site_name`) as a partial last resort, e.g. Oracle HCM.
+   - **Page metadata** as a partial last resort, e.g. Oracle HCM: "Apply for a X job at Y" descriptions, then titles with "Jobs" / "Careers at Y" segments stripped.
 3. Client prefills the form and says which source was used; the user reviews and saves. Nothing is saved automatically. If the posting has a deadline (`validThrough` / `application_deadline`), the user can add it as an event.
 4. Server-side fetching refuses private/internal addresses on every redirect hop.
 
