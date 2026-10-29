@@ -158,7 +158,7 @@ export function ApplicationsView() {
           <p className="muted">Loading…</p>
         ) : apps.length === 0 ? (
           <div className="empty">
-            <CropIcon stage="withdrawn" size={96} />
+            <CropIcon stage="wishlist" size={96} />
             <p className="empty__title">No crops planted yet</p>
             <p>Add your first application to start growing your field.</p>
           </div>

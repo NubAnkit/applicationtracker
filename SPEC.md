@@ -57,8 +57,6 @@ Stages are editable later; start with these. Each has a crop-growth metaphor use
 | `interviewing` | Interviewing | Growing plant | open |
 | `offer` | Offer | Harvest 🌾 | closed |
 | `rejected` | Rejected | Withered | closed |
-| `ghosted` | Ghosted | Weeds | closed |
-| `withdrawn` | Withdrawn | Empty plot | closed |
 
 ## Data model
 

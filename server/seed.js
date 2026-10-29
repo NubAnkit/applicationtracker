@@ -31,7 +31,7 @@ const SAMPLES = [
   },
   {
     company: 'Lantern Health', position: 'Backend Engineer', location: 'Remote', work_mode: 'remote',
-    link: 'https://example.com/jobs/lantern', path: [['applied', 45], ['ghosted', 10]],
+    link: 'https://example.com/jobs/lantern', path: [['applied', 45], ['oa', 38], ['rejected', 10]],
   },
   {
     company: 'Orchard Games', position: 'Gameplay Programmer', location: 'Los Angeles, CA', work_mode: 'hybrid',
@@ -49,7 +49,7 @@ const SAMPLES = [
   },
   {
     company: 'Copperkettle Fintech', position: 'Full-Stack Engineer', location: 'Chicago, IL', work_mode: 'hybrid',
-    link: 'https://example.com/jobs/copperkettle', path: [['applied', 25], ['withdrawn', 9]],
+    link: 'https://example.com/jobs/copperkettle', path: [['applied', 25], ['screen', 9]],
   },
 ];
 

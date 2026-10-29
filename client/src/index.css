@@ -359,8 +359,6 @@ main {
 .chip--interviewing { --chip-bg: #c3e39a; --chip-edge: #3c7a2a; }
 .chip--offer { --chip-bg: #fbe08a; --chip-edge: #b8862a; }
 .chip--rejected { --chip-bg: #ecd2c4; --chip-edge: #9a5a45; --chip-ink: #5a2a1a; }
-.chip--ghosted { --chip-bg: #d9dccb; --chip-edge: #6f7a5a; --chip-ink: #3a4030; }
-.chip--withdrawn { --chip-bg: #e3dacb; --chip-edge: #8a7a62; --chip-ink: #4a3f30; }
 
 /* ---------- Empty state ---------- */
 

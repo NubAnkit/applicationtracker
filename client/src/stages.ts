@@ -9,8 +9,6 @@ export type StageKey =
   | 'interviewing'
   | 'offer'
   | 'rejected'
-  | 'ghosted'
-  | 'withdrawn'
 
 export interface Stage {
   key: StageKey
@@ -27,8 +25,6 @@ export const STAGES: Stage[] = [
   { key: 'interviewing', label: 'Interviewing', crop: 'Growing plant', closed: false },
   { key: 'offer', label: 'Offer', crop: 'Harvest', closed: true },
   { key: 'rejected', label: 'Rejected', crop: 'Withered', closed: true },
-  { key: 'ghosted', label: 'Ghosted', crop: 'Weeds', closed: true },
-  { key: 'withdrawn', label: 'Withdrawn', crop: 'Empty plot', closed: true },
 ]
 
 export const STAGE_BY_KEY = Object.fromEntries(STAGES.map((s) => [s.key, s])) as Record<StageKey, Stage>

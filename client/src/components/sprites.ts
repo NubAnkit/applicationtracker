@@ -89,14 +89,4 @@ export const SPRITES: Record<StageKey, string[]> = {
     '.......b....',
     ...SOIL,
   ],
-  ghosted: [
-    ...blank(4),
-    '.G...G...G..',
-    '.G.G.GG.G.G.',
-    'GGG.GGG.GGG.',
-    '.GGGlGGGlGG.',
-    '..GGGGGGGG..',
-    ...SOIL,
-  ],
-  withdrawn: [...blank(9), ...SOIL],
 }

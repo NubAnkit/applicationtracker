@@ -13,7 +13,7 @@ const db = createClient(
     : { url: `file:${path.join(__dirname, 'local.db')}` },
 );
 
-const STATUSES = ['wishlist', 'applied', 'oa', 'screen', 'interviewing', 'offer', 'rejected', 'ghosted', 'withdrawn'];
+const STATUSES = ['wishlist', 'applied', 'oa', 'screen', 'interviewing', 'offer', 'rejected'];
 const WORK_MODES = ['remote', 'hybrid', 'onsite'];
 const EVENT_TYPES = ['oa', 'interview', 'deadline', 'other'];
 
