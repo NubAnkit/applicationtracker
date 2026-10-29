@@ -37,6 +37,12 @@ export interface AppEvent {
   done: number
 }
 
+export interface AutofillResult {
+  source: 'greenhouse' | 'jobposting' | 'page-title'
+  fields: Pick<ApplicationInput, 'company' | 'position' | 'location' | 'work_mode'>
+  deadline: string | null // YYYY-MM-DD
+}
+
 export type EventInput = Partial<Omit<AppEvent, 'id' | 'done'>> & { done?: boolean }
 
 export const WORK_MODES: { key: WorkMode; label: string }[] = [

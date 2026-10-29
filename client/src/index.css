@@ -50,6 +50,7 @@ body {
   font-family: var(--font-body);
   font-size: 16px;
   line-height: 1.5;
+  font-variant-ligatures: none; /* the pixel font joins "fi" into a glyph that reads like "A" */
   color: var(--ink);
   background-color: var(--grass);
   /* Grass tufts, drawn as a tiny pixel pattern and scaled up 2x. */
@@ -509,14 +510,234 @@ main {
   flex: 1 1 240px;
 }
 
-.toolbar__sort {
-  display: none; /* table headers handle sorting on wide screens */
+.toolbar__mobile {
+  display: none; /* table headers handle sorting and filtering on wide screens */
   gap: 8px;
   align-items: center;
 }
 
-.toolbar__sort .btn {
+.toolbar__mobile .btn {
   margin: 2px;
+}
+
+/* ---------- Filters ---------- */
+
+.th-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.filter {
+  position: relative;
+  display: inline-block;
+}
+
+.filter__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 5px;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.filter__button:hover {
+  color: var(--ink);
+  background: var(--parchment-dark);
+}
+
+.filter__button--labeled {
+  padding: 6px 10px;
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow:
+    0 -2px 0 0 var(--wood),
+    0 2px 0 0 var(--wood),
+    -2px 0 0 0 var(--wood),
+    2px 0 0 0 var(--wood);
+}
+
+.filter__button--active,
+.filter__button--active:hover {
+  color: var(--ink);
+  background: var(--gold);
+  box-shadow:
+    0 -2px 0 0 var(--gold-dark),
+    0 2px 0 0 var(--gold-dark),
+    -2px 0 0 0 var(--gold-dark),
+    2px 0 0 0 var(--gold-dark);
+}
+
+.filter__count {
+  min-width: 18px;
+  padding: 0 4px;
+  font-size: 0.8rem;
+  line-height: 18px;
+  text-align: center;
+  color: var(--parchment);
+  background: var(--wood-dark);
+}
+
+.filter__pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  z-index: 10;
+  display: grid;
+  gap: 2px;
+  min-width: 210px;
+  padding: 10px;
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  font-weight: 400;
+  color: var(--ink);
+  text-align: left;
+  background: var(--paper);
+  box-shadow:
+    0 calc(var(--px) * -1) 0 0 var(--wood-dark),
+    0 var(--px) 0 0 var(--wood-dark),
+    calc(var(--px) * -1) 0 0 0 var(--wood-dark),
+    var(--px) 0 0 0 var(--wood-dark),
+    6px 8px 0 0 rgb(0 0 0 / 0.18);
+}
+
+.filter__pop--left {
+  left: 0;
+}
+
+.filter__pop--right {
+  right: 0;
+}
+
+.filter__shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.filter__option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.filter__option:hover {
+  background: var(--parchment);
+}
+
+.filter__option input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--leaf);
+}
+
+.filter__clear {
+  justify-self: end;
+  margin-top: 6px;
+  padding: 2px 4px;
+  font-size: 0.9rem;
+  color: var(--leaf-dark);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.filter__clear:disabled {
+  color: var(--ink-soft);
+  opacity: 0.5;
+  cursor: default;
+}
+
+.active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: -6px 0 16px;
+}
+
+.active-filters__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 2px;
+  padding: 1px 8px;
+  font-size: 0.9rem;
+  color: var(--ink);
+  background: var(--gold);
+  border: 0;
+  cursor: pointer;
+  box-shadow:
+    0 -2px 0 0 var(--gold-dark),
+    0 2px 0 0 var(--gold-dark),
+    -2px 0 0 0 var(--gold-dark),
+    2px 0 0 0 var(--gold-dark);
+}
+
+.active-filters__chip:hover {
+  filter: brightness(1.05);
+  text-decoration: line-through;
+}
+
+.active-filters__clear {
+  font-weight: 600;
+  color: var(--leaf-dark);
+}
+
+/* ---------- Autofill ---------- */
+
+.autofill {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 20px;
+  padding: 14px;
+  background: var(--paper);
+  box-shadow:
+    0 -2px 0 0 var(--leaf),
+    0 2px 0 0 var(--leaf),
+    -2px 0 0 0 var(--leaf),
+    2px 0 0 0 var(--leaf);
+}
+
+.autofill > label {
+  font-family: var(--font-pixel);
+  color: var(--leaf-dark);
+}
+
+.autofill__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.autofill__row .input {
+  flex: 1 1 240px;
+  width: auto;
+}
+
+.autofill .error,
+.notice {
+  margin: 4px 0 0;
+}
+
+.notice {
+  padding: 6px 10px;
+  color: var(--leaf-dark);
+  background: #e6f3d3;
+}
+
+.autofill__deadline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -8px 0 16px;
 }
 
 /* ---------- Applications table ---------- */
@@ -797,7 +1018,7 @@ textarea.input {
 
 /* Table rows become stacked cards */
 @media (max-width: 760px) {
-  .toolbar__sort {
+  .toolbar__mobile {
     display: flex;
   }
 

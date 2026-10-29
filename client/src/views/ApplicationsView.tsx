@@ -1,18 +1,18 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { api } from '../api'
+import { AddApplication } from '../components/AddApplication'
 import { ApplicationDetail } from '../components/ApplicationDetail'
-import { ApplicationForm } from '../components/ApplicationForm'
 import { CropIcon } from '../components/CropIcon'
 import { DueLabel } from '../components/DueLabel'
+import { FilterMenu, type FilterOption } from '../components/FilterMenu'
 import { Modal } from '../components/Modal'
 import { Panel } from '../components/Panel'
 import { StatusSelect } from '../components/StatusSelect'
-import { formatDay, todayISO } from '../format'
+import { formatDay } from '../format'
 import { STAGES, STAGE_BY_KEY, type StageKey } from '../stages'
-import { WORK_MODES, type Application } from '../types'
+import { WORK_MODES, type Application, type WorkMode } from '../types'
 
 type SortKey = 'company' | 'position' | 'status' | 'applied_date' | 'next_due_at'
-type Filter = 'all' | 'open' | 'closed' | StageKey
 
 const SORT_OPTIONS: { key: SortKey; label: string }[] = [
   { key: 'applied_date', label: 'Applied' },
@@ -21,6 +21,13 @@ const SORT_OPTIONS: { key: SortKey; label: string }[] = [
   { key: 'position', label: 'Position' },
   { key: 'status', label: 'Status' },
 ]
+
+const STATUS_OPTIONS: FilterOption<StageKey>[] = STAGES.map((s) => ({ key: s.key, label: s.label, icon: <CropIcon stage={s.key} size={18} /> }))
+const STATUS_SHORTCUTS = [
+  { label: 'Still growing', keys: STAGES.filter((s) => !s.closed).map((s) => s.key) },
+  { label: 'Closed', keys: STAGES.filter((s) => s.closed).map((s) => s.key) },
+]
+const MODE_OPTIONS: FilterOption<WorkMode>[] = WORK_MODES
 
 const STAGE_ORDER = Object.fromEntries(STAGES.map((s, i) => [s.key, i])) as Record<StageKey, number>
 
@@ -40,7 +47,8 @@ export function ApplicationsView() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
-  const [filter, setFilter] = useState<Filter>('all')
+  const [statuses, setStatuses] = useState<StageKey[]>([])
+  const [modes, setModes] = useState<WorkMode[]>([])
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'applied_date', dir: -1 })
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [adding, setAdding] = useState(false)
@@ -68,13 +76,28 @@ export function ApplicationsView() {
     const q = search.trim().toLowerCase()
     return apps
       .filter((a) => {
-        if (filter === 'open' && STAGE_BY_KEY[a.status].closed) return false
-        if (filter === 'closed' && !STAGE_BY_KEY[a.status].closed) return false
-        if (filter !== 'all' && filter !== 'open' && filter !== 'closed' && a.status !== filter) return false
+        if (statuses.length && !statuses.includes(a.status)) return false
+        if (modes.length && !(a.work_mode && modes.includes(a.work_mode))) return false
         return !q || [a.company, a.position, a.location].some((f) => f?.toLowerCase().includes(q))
       })
       .sort((a, b) => compare(a, b, sort.key, sort.dir))
-  }, [apps, search, filter, sort])
+  }, [apps, search, statuses, modes, sort])
+
+  // Show "Still growing" / "Closed" as one chip when the selection matches a shortcut exactly.
+  const statusShortcut = STATUS_SHORTCUTS.find((sc) => sc.keys.length === statuses.length && sc.keys.every((k) => statuses.includes(k)))
+  const filtered = statuses.length > 0 || modes.length > 0 || search.trim() !== ''
+  const clearFilters = () => {
+    setStatuses([])
+    setModes([])
+    setSearch('')
+  }
+
+  const statusFilter = (props: { showLabel?: boolean; align?: 'left' | 'right' }) => (
+    <FilterMenu label="Status" options={STATUS_OPTIONS} selected={statuses} onChange={setStatuses} shortcuts={STATUS_SHORTCUTS} {...props} />
+  )
+  const modeFilter = (props: { showLabel?: boolean; align?: 'left' | 'right' }) => (
+    <FilterMenu label="Work mode" options={MODE_OPTIONS} selected={modes} onChange={setModes} {...props} />
+  )
 
   const growing = apps.filter((a) => !STAGE_BY_KEY[a.status].closed).length
   const harvested = apps.filter((a) => a.status === 'offer').length
@@ -83,12 +106,15 @@ export function ApplicationsView() {
   const toggleSort = (key: SortKey) =>
     setSort((s) => (s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: key === 'applied_date' ? -1 : 1 }))
 
-  const header = (key: SortKey, label: string) => (
+  const header = (key: SortKey, label: string, filter?: ReactNode) => (
     <th aria-sort={sort.key === key ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}>
-      <button className="th-sort" onClick={() => toggleSort(key)}>
-        {label}
-        <span aria-hidden="true">{sort.key === key ? (sort.dir === 1 ? ' ▲' : ' ▼') : ''}</span>
-      </button>
+      <span className="th-inner">
+        <button className="th-sort" onClick={() => toggleSort(key)}>
+          {label}
+          <span aria-hidden="true">{sort.key === key ? (sort.dir === 1 ? ' ▲' : ' ▼') : ''}</span>
+        </button>
+        {filter}
+      </span>
     </th>
   )
 
@@ -117,19 +143,11 @@ export function ApplicationsView() {
             onChange={(e) => setSearch(e.target.value)}
             aria-label="Search"
           />
-          <select className="input" value={filter} onChange={(e) => setFilter(e.target.value as Filter)} aria-label="Filter by status">
-            <option value="all">All statuses</option>
-            <option value="open">Still growing</option>
-            <option value="closed">Closed</option>
-            <optgroup label="Stage">
-              {STAGES.map((s) => (
-                <option key={s.key} value={s.key}>
-                  {s.label}
-                </option>
-              ))}
-            </optgroup>
-          </select>
-          <div className="toolbar__sort">
+          <div className="toolbar__mobile">
+            {statusFilter({ showLabel: true })}
+            {modeFilter({ showLabel: true })}
+          </div>
+          <div className="toolbar__mobile">
             <select
               className="input"
               value={sort.key}
@@ -152,6 +170,38 @@ export function ApplicationsView() {
           </div>
         </div>
 
+        {filtered && (
+          <div className="active-filters">
+            <span className="muted">
+              Showing {visible.length} of {apps.length}:
+            </span>
+            {search.trim() && (
+              <button className="active-filters__chip" onClick={() => setSearch('')} aria-label={`Remove search "${search.trim()}"`}>
+                “{search.trim()}” ✕
+              </button>
+            )}
+            {statusShortcut ? (
+              <button className="active-filters__chip" onClick={() => setStatuses([])} aria-label={`Remove ${statusShortcut.label} filter`}>
+                {statusShortcut.label} ✕
+              </button>
+            ) : (
+              statuses.map((k) => (
+                <button key={k} className="active-filters__chip" onClick={() => setStatuses(statuses.filter((s) => s !== k))} aria-label={`Remove ${STAGE_BY_KEY[k].label} filter`}>
+                  <CropIcon stage={k} size={16} /> {STAGE_BY_KEY[k].label} ✕
+                </button>
+              ))
+            )}
+            {modes.map((k) => (
+              <button key={k} className="active-filters__chip" onClick={() => setModes(modes.filter((m) => m !== k))} aria-label={`Remove ${k} filter`}>
+                {WORK_MODES.find((m) => m.key === k)?.label} ✕
+              </button>
+            ))}
+            <button className="link-button active-filters__clear" onClick={clearFilters}>
+              Clear all
+            </button>
+          </div>
+        )}
+
         {error && <p className="error">{error}</p>}
 
         {loading ? (
@@ -163,15 +213,25 @@ export function ApplicationsView() {
             <p>Add your first application to start growing your field.</p>
           </div>
         ) : visible.length === 0 ? (
-          <p className="muted empty">Nothing matches those filters.</p>
+          <div className="empty">
+            <p>Nothing matches those filters.</p>
+            <button className="btn" onClick={clearFilters}>
+              Clear filters
+            </button>
+          </div>
         ) : (
           <table className="crops">
             <thead>
               <tr>
                 {header('company', 'Company')}
                 {header('position', 'Position')}
-                <th>Location</th>
-                {header('status', 'Status')}
+                <th>
+                  <span className="th-inner">
+                    Location
+                    {modeFilter({})}
+                  </span>
+                </th>
+                {header('status', 'Status', statusFilter({}))}
                 {header('applied_date', 'Applied')}
                 {header('next_due_at', 'Next deadline')}
                 <th>
@@ -215,12 +275,8 @@ export function ApplicationsView() {
 
       {adding && (
         <Modal title="Plant an application" onClose={() => setAdding(false)}>
-          <ApplicationForm
-            initial={{ status: 'applied', applied_date: todayISO() }}
-            showStatus
-            submitLabel="Plant it 🌱"
-            onSubmit={async (values) => {
-              const created = await api.createApplication(values)
+          <AddApplication
+            onCreated={(created) => {
               setApps((list) => [created, ...list])
               setAdding(false)
             }}

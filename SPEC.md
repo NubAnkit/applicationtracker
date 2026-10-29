@@ -92,11 +92,17 @@ POST   /api/login, /api/logout          (password gate, before deploy)
 
 ### Autofill flow
 
-1. User pastes a job URL.
-2. Server fetches the page and strips it to text.
-3. Server sends the text to `claude-haiku-5-5` with structured output to extract company, position, location, work mode, and any deadlines.
-4. Client shows a prefilled form; the user reviews and saves. Nothing is saved automatically.
-5. If the page can't be read (JS-rendered sites like Workday/Oracle), the user pastes the job description text instead.
+Free extraction runs first, with no AI and no API key needed:
+
+1. User pastes a job URL in the add form.
+2. Server tries, in order:
+   - **Greenhouse public API** for `greenhouse.io` job links (their pages don't embed job data).
+   - **schema.org `JobPosting` JSON-LD** embedded in the page (Lever, Workday, many career sites). Workday's `hiringOrganization` is an internal legal entity, so the company comes from the subdomain instead.
+   - **Page metadata** (`og:title`, `og:site_name`) as a partial last resort, e.g. Oracle HCM.
+3. Client prefills the form and says which source was used; the user reviews and saves. Nothing is saved automatically. If the posting has a deadline (`validThrough` / `application_deadline`), the user can add it as an event.
+4. Server-side fetching refuses private/internal addresses on every redirect hop.
+
+**Planned:** a Claude fallback (`claude-haiku-5-5`) for pages where the free path finds nothing, and for pasted job-description text. Only enabled when `ANTHROPIC_API_KEY` is set.
 
 ## Auth
 
@@ -104,7 +110,7 @@ None during local development. **Before the first Render deploy**, add a passwor
 
 ## Views (in build priority)
 
-1. **Table** — columns: Company, Position, Location, Status, Applied, Next Deadline, Link. Inline status change, sort/filter by status/company/date, search. Row click opens a detail panel (notes, status timeline, events). "+ Add Application" opens URL autofill or manual entry. On phones, rows become stacked cards.
+1. **Table** — columns: Company, Position, Location, Status, Applied, Next Deadline, Link. Inline status change, sortable headers, search. Filterable columns (Status, Location → work mode) have a funnel icon in the header that turns gold with a count when active; active filters also show as removable chips above the table. Row click opens a detail panel (notes, status timeline, events). "+ Add Application" opens URL autofill or manual entry. On phones, rows become stacked cards.
 2. **Dashboard** ("harvest report") — funnel/Sankey through stages, applications per week, response rate, time-to-response.
 3. **Upcoming** ("bulletin board") — OA deadlines and interviews sorted by urgency.
 
@@ -123,7 +129,7 @@ Cozy farm-game inspired, **original** pixel-art styling — no copied game asset
 1. ✅ Scaffold: Vite React TS client, Express server, Turso/SQLite schema.
 2. ✅ Cozy UI foundation: palette, panels, fonts, crop-stage icons.
 3. ✅ Table view: CRUD, status history, detail panel.
-4. URL autofill (Haiku), with pasted-text fallback.
+4. ✅ URL autofill — free extraction. (Claude fallback for pasted text: later, needs an API key.)
 5. Password gate → deploy to Render.
 6. Dashboard.
 7. Upcoming.

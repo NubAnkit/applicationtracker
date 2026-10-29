@@ -1,4 +1,4 @@
-import type { AppEvent, Application, ApplicationInput, EventInput, HistoryEntry } from './types'
+import type { AppEvent, Application, ApplicationInput, AutofillResult, EventInput, HistoryEntry } from './types'
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`/api${path}`, {
@@ -25,4 +25,6 @@ export const api = {
   createEvent: (data: EventInput) => request<AppEvent>('/events', send('POST', data)),
   updateEvent: (id: number, data: EventInput) => request<AppEvent>(`/events/${id}`, send('PATCH', data)),
   deleteEvent: (id: number) => request<void>(`/events/${id}`, { method: 'DELETE' }),
+
+  autofill: (url: string) => request<AutofillResult>('/autofill', send('POST', { url })),
 }

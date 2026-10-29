@@ -1,3 +1,5 @@
+import dns from 'node:dns/promises';
+import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
@@ -78,6 +80,175 @@ const APPLICATION_SELECT = `
     (SELECT MIN(e.due_at) FROM events e
       WHERE e.application_id = a.id AND e.done = 0 AND e.due_at IS NOT NULL) AS next_due_at
   FROM applications a`;
+
+// ---------- Autofill ----------
+// Free extraction from job pages, without AI. Sources, in order:
+//   1. Greenhouse's public jobs API (Greenhouse pages don't embed job data)
+//   2. schema.org JobPosting JSON-LD embedded in the page (Lever, Workday, many career sites)
+//   3. The page's og:title / og:site_name as a last resort
+
+const BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Safari/537.36';
+const MAX_PAGE_BYTES = 5_000_000;
+
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '–', mdash: '—', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', hellip: '…' };
+
+// Decodes HTML entities, repeatedly, since some sites double-encode ("&amp;amp;").
+function decodeEntities(text) {
+  let prev;
+  let s = text;
+  for (let i = 0; i < 3 && s !== prev; i++) {
+    prev = s;
+    s = s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, code) => {
+      if (code[0] === '#') return String.fromCodePoint(code[1].toLowerCase() === 'x' ? parseInt(code.slice(2), 16) : Number(code.slice(1)));
+      return ENTITIES[code.toLowerCase()] ?? m;
+    });
+  }
+  return s.replace(/\s+/g, ' ').trim();
+}
+
+const clean = (v) => (typeof v === 'string' && v.trim() ? decodeEntities(v) : null);
+
+function isPrivateAddress(ip) {
+  if (net.isIPv4(ip)) {
+    const [a, b] = ip.split('.').map(Number);
+    return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
+  }
+  const v6 = ip.toLowerCase();
+  if (v6.startsWith('::ffff:')) return isPrivateAddress(v6.slice(7));
+  return v6 === '::' || v6 === '::1' || v6.startsWith('fc') || v6.startsWith('fd') || v6.startsWith('fe80');
+}
+
+// Fetches a public URL, following redirects manually so every hop is checked
+// against private network addresses (the server must not be usable to probe its own network).
+async function fetchPublic(startUrl, init = {}) {
+  let url = startUrl;
+  for (let hop = 0; hop < 5; hop++) {
+    const addresses = await dns.lookup(url.hostname, { all: true });
+    if (addresses.some((a) => isPrivateAddress(a.address))) throw new Error('Refusing to fetch a private address');
+
+    const res = await fetch(url, {
+      ...init,
+      redirect: 'manual',
+      signal: AbortSignal.timeout(10_000),
+      headers: { 'user-agent': BROWSER_UA, 'accept-language': 'en-US,en;q=0.9', ...init.headers },
+    });
+    if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
+      url = new URL(res.headers.get('location'), url);
+      continue;
+    }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (Number(res.headers.get('content-length')) > MAX_PAGE_BYTES) throw new Error('Page too large');
+    return res;
+  }
+  throw new Error('Too many redirects');
+}
+
+// "Bengaluru", "India, Bengaluru" + "India" → "India, Bengaluru" (deduplicated, empty parts dropped).
+function joinPlace(...parts) {
+  const seen = new Set();
+  const out = [];
+  for (const piece of parts.flatMap((p) => (clean(p) ?? '').split(','))) {
+    const t = piece.trim();
+    if (t && !seen.has(t.toLowerCase())) {
+      seen.add(t.toLowerCase());
+      out.push(t);
+    }
+  }
+  return out.join(', ') || null;
+}
+
+function formatJobLocation(jobLocation) {
+  const places = [jobLocation].flat().filter(Boolean);
+  const names = places.map((place) => {
+    const addr = place.address ?? place;
+    if (typeof addr === 'string') return clean(addr);
+    const country = typeof addr.addressCountry === 'object' ? addr.addressCountry?.name : addr.addressCountry;
+    return joinPlace(addr.addressLocality, addr.addressRegion, country) ?? clean(place.name);
+  }).filter(Boolean);
+  if (names.length === 0) return null;
+  return names.length > 1 ? `${names[0]} (+${names.length - 1} more)` : names[0];
+}
+
+// Collects every JSON-LD object on the page, flattening arrays and @graph containers.
+function jsonLdObjects(html) {
+  const objects = [];
+  for (const m of html.matchAll(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      const stack = [JSON.parse(m[1])];
+      while (stack.length) {
+        const item = stack.pop();
+        if (Array.isArray(item)) stack.push(...item);
+        else if (item && typeof item === 'object') {
+          objects.push(item);
+          if (item['@graph']) stack.push(item['@graph']);
+        }
+      }
+    } catch {
+      // Ignore malformed blocks.
+    }
+  }
+  return objects;
+}
+
+const metaContent = (html, prop) =>
+  clean(html.match(new RegExp(`<meta[^>]+(?:property|name)=["']${prop}["'][^>]*content=["']([^"']*)["']`, 'i'))?.[1]);
+
+// "Acme Careers", "JPMC Candidate Experience page" → "Acme", "JPMC"
+const stripSiteSuffix = (name) => name?.replace(/\s*[-|–]?\s*(candidate experience page|careers?( site| page)?|jobs?( board)?)$/i, '').trim() || null;
+
+const isoDay = (value) => (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : null);
+
+async function fromGreenhouse(url) {
+  // job-boards.greenhouse.io/{board}/jobs/{id} or boards.greenhouse.io/{board}/jobs/{id}
+  const m = url.hostname.match(/(^|\.)greenhouse\.io$/) && url.pathname.match(/^\/([^/]+)\/jobs\/(\d+)/);
+  if (!m) return null;
+  const res = await fetchPublic(new URL(`https://boards-api.greenhouse.io/v1/boards/${m[1]}/jobs/${m[2]}`));
+  const job = await res.json();
+  return {
+    source: 'greenhouse',
+    fields: { company: clean(job.company_name), position: clean(job.title), location: clean(job.location?.name) },
+    deadline: isoDay(job.application_deadline),
+  };
+}
+
+function fromPage(url, html) {
+  const posting = jsonLdObjects(html).find((o) => [o['@type']].flat().includes('JobPosting'));
+  if (posting) {
+    const org = posting.hiringOrganization;
+    let company = clean(typeof org === 'string' ? org : org?.name);
+    // Workday reports internal legal entities ("IN01 NVIDIA Graphics Bengaluru"); the subdomain is the company.
+    if (url.hostname.endsWith('.myworkdayjobs.com')) {
+      const sub = url.hostname.split('.')[0];
+      company = sub.charAt(0).toUpperCase() + sub.slice(1);
+    }
+    const remote = [posting.jobLocationType].flat().includes('TELECOMMUTE');
+    return {
+      source: 'jobposting',
+      fields: {
+        company,
+        position: clean(posting.title),
+        location: formatJobLocation(posting.jobLocation) ?? (remote ? 'Remote' : null),
+        work_mode: remote ? 'remote' : null,
+      },
+      deadline: isoDay(posting.validThrough),
+    };
+  }
+
+  // Last resort: page metadata. Titles like "Company - Position" are split.
+  const siteName = stripSiteSuffix(metaContent(html, 'og:site_name'));
+  let position = metaContent(html, 'og:title') ?? clean(html.match(/<title[^>]*>([^<]*)/i)?.[1]);
+  let company = siteName;
+  const split = position?.match(/^(.+?)\s+[-|–]\s+(.+)$/);
+  if (split && !company) [, company, position] = split;
+  return { source: 'page-title', fields: { company, position }, deadline: null };
+}
+
+async function autofill(url) {
+  const result = (await fromGreenhouse(url)) ?? fromPage(url, (await (await fetchPublic(url)).text()).slice(0, MAX_PAGE_BYTES));
+  // Drop empty fields so the client only overwrites what was found.
+  result.fields = Object.fromEntries(Object.entries(result.fields).filter(([, v]) => v));
+  return result;
+}
 
 // ---------- App ----------
 
@@ -207,6 +378,29 @@ app.delete('/api/events/:id', async (req, res) => {
   const result = await db.execute({ sql: 'DELETE FROM events WHERE id = ?', args: [Number(req.params.id)] });
   if (result.rowsAffected === 0) return res.status(404).json({ error: 'Not found' });
   res.status(204).end();
+});
+
+// Autofill
+
+app.post('/api/autofill', async (req, res) => {
+  let url;
+  try {
+    url = new URL(req.body?.url);
+    if (!['http:', 'https:'].includes(url.protocol)) throw new Error();
+  } catch {
+    return res.status(400).json({ error: 'Enter a full job link starting with https://' });
+  }
+
+  try {
+    const result = await autofill(url);
+    if (!result.fields.position && !result.fields.company) {
+      return res.status(422).json({ error: "Couldn't find job details on that page. Fill it in by hand." });
+    }
+    res.json(result);
+  } catch (err) {
+    console.error('autofill failed:', url.href, err.message);
+    res.status(502).json({ error: "Couldn't load that page. Check the link, or fill it in by hand." });
+  }
 });
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
