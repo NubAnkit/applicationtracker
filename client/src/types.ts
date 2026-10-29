@@ -1,0 +1,53 @@
+import type { StageKey } from './stages'
+
+export type WorkMode = 'remote' | 'hybrid' | 'onsite'
+export type EventType = 'oa' | 'interview' | 'deadline' | 'other'
+
+export interface Application {
+  id: number
+  company: string
+  position: string
+  location: string | null
+  work_mode: WorkMode | null
+  link: string | null
+  status: StageKey
+  applied_date: string | null // YYYY-MM-DD
+  notes: string | null
+  account_email: string | null
+  created_at: string // UTC "YYYY-MM-DD HH:MM:SS"
+  updated_at: string
+  next_due_at: string | null // earliest open event date
+}
+
+export type ApplicationInput = Partial<Omit<Application, 'id' | 'created_at' | 'updated_at' | 'next_due_at'>>
+
+export interface HistoryEntry {
+  id: number
+  application_id: number
+  status: StageKey
+  changed_at: string
+}
+
+export interface AppEvent {
+  id: number
+  application_id: number
+  type: EventType
+  title: string
+  due_at: string | null // YYYY-MM-DD
+  done: number
+}
+
+export type EventInput = Partial<Omit<AppEvent, 'id' | 'done'>> & { done?: boolean }
+
+export const WORK_MODES: { key: WorkMode; label: string }[] = [
+  { key: 'remote', label: 'Remote' },
+  { key: 'hybrid', label: 'Hybrid' },
+  { key: 'onsite', label: 'On-site' },
+]
+
+export const EVENT_TYPES: { key: EventType; label: string }[] = [
+  { key: 'oa', label: 'OA' },
+  { key: 'interview', label: 'Interview' },
+  { key: 'deadline', label: 'Deadline' },
+  { key: 'other', label: 'Other' },
+]

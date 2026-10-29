@@ -3,6 +3,7 @@ import { CropIcon } from './components/CropIcon'
 import { Panel } from './components/Panel'
 import { StatusChip } from './components/StatusChip'
 import { STAGES } from './stages'
+import { ApplicationsView } from './views/ApplicationsView'
 
 const TABS = [
   { key: 'applications', label: 'Applications' },
@@ -39,25 +40,8 @@ function App() {
       <main>
         {tab === 'applications' && (
           <>
-            <Panel title="Your Fields" actions={<button className="btn btn--primary">+ Plant application</button>}>
-              <div className="empty">
-                <CropIcon stage="withdrawn" size={96} />
-                <p className="empty__title">No crops planted yet</p>
-                <p>Add your first application to start growing your field.</p>
-              </div>
-            </Panel>
-
-            <Panel title="Crop Guide">
-              <ul className="legend">
-                {STAGES.map((s) => (
-                  <li key={s.key}>
-                    <CropIcon stage={s.key} size={48} />
-                    <StatusChip stage={s.key} />
-                    <span className="legend__crop">{s.crop}</span>
-                  </li>
-                ))}
-              </ul>
-            </Panel>
+            <ApplicationsView />
+            <CropGuide />
           </>
         )}
 
@@ -65,6 +49,25 @@ function App() {
         {tab === 'upcoming' && <ComingSoon title="Bulletin Board" />}
       </main>
     </div>
+  )
+}
+
+function CropGuide() {
+  return (
+    <details className="crop-guide">
+      <summary className="btn">Crop guide</summary>
+      <Panel>
+        <ul className="legend">
+          {STAGES.map((s) => (
+            <li key={s.key}>
+              <CropIcon stage={s.key} size={48} />
+              <StatusChip stage={s.key} />
+              <span className="legend__crop">{s.crop}</span>
+            </li>
+          ))}
+        </ul>
+      </Panel>
+    </details>
   )
 }
 

@@ -122,9 +122,9 @@ Cozy farm-game inspired, **original** pixel-art styling — no copied game asset
 
 ## Build order
 
-1. Scaffold: Vite React TS client, Express server, Turso/SQLite schema.
-2. Cozy UI foundation: palette, panels, fonts, crop-stage icons.
-3. Table view: CRUD, status history, detail panel.
+1. ✅ Scaffold: Vite React TS client, Express server, Turso/SQLite schema.
+2. ✅ Cozy UI foundation: palette, panels, fonts, crop-stage icons.
+3. ✅ Table view: CRUD, status history, detail panel.
 4. URL autofill (Haiku), with pasted-text fallback.
 5. Password gate → deploy to Render.
 6. Dashboard.
