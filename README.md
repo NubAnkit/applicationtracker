@@ -11,7 +11,7 @@ cd server && npm install && npm run dev   # API on http://localhost:3000
 cd client && npm install && npm run dev   # UI on http://localhost:5173 (proxies /api)
 ```
 
-With no Turso env vars set, data is stored in `server/local.db`. To configure secrets, copy `server/.env.example` to `server/.env`.
+With no Turso env vars set, data is stored in `server/local.db`. To fill it with sample applications, run `npm run seed` in `server/` (add `-- --reset` to replace existing data). To configure secrets, copy `server/.env.example` to `server/.env`.
 
 ## Production
 

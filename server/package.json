@@ -2,7 +2,8 @@
   "name": "server",
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch --env-file-if-exists=.env server.js"
+    "dev": "node --watch --env-file-if-exists=.env server.js",
+    "seed": "node --env-file-if-exists=.env seed.js"
   },
   "type": "module",
   "private": true,

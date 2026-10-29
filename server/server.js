@@ -222,4 +222,10 @@ app.use((err, req, res, next) => {
 });
 
 await initSchema();
-app.listen(PORT, () => console.log(`Listening on http://localhost:${PORT}`));
+
+// Only listen when run directly, so scripts like seed.js can import db.
+if (import.meta.main) {
+  app.listen(PORT, () => console.log(`Listening on http://localhost:${PORT}`));
+}
+
+export { db };
