@@ -1,11 +1,15 @@
 import type { AppEvent, Application, ApplicationInput, AutofillResult, EventInput, HistoryEntry } from './types'
 
+export const AUTH_REQUIRED_EVENT = 'auth-required'
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`/api${path}`, {
     ...init,
     headers: { 'content-type': 'application/json', ...init?.headers },
   })
   if (!res.ok) {
+    // Session missing or expired: tell the app to show the login screen.
+    if (res.status === 401 && path !== '/login') window.dispatchEvent(new Event(AUTH_REQUIRED_EVENT))
     const body = await res.json().catch(() => null)
     throw new Error(body?.error ?? `Request failed (${res.status})`)
   }
@@ -14,7 +18,16 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 const send = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) })
 
+interface Session {
+  authenticated: boolean
+  authEnabled?: boolean
+}
+
 export const api = {
+  session: () => request<Session>('/session'),
+  login: (password: string) => request<Session>('/login', send('POST', { password })),
+  logout: () => request<Session>('/logout', { method: 'POST' }),
+
   listApplications: () => request<Application[]>('/applications'),
   createApplication: (data: ApplicationInput) => request<Application>('/applications', send('POST', data)),
   updateApplication: (id: number, data: ApplicationInput) => request<Application>(`/applications/${id}`, send('PATCH', data)),

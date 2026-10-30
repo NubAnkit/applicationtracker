@@ -111,7 +111,9 @@ Free extraction runs first, with no AI and no API key needed:
 
 ## Auth
 
-None during local development. **Before the first Render deploy**, add a password gate: a single `APP_PASSWORD`, and on login the server sets a signed (HMAC via Node `crypto`), httpOnly session cookie lasting ~30 days. All `/api/*` routes except login require it — especially `/api/autofill`, which spends Claude credits.
+A single shared password (`APP_PASSWORD`). `POST /api/login` sets a signed (HMAC-SHA256 with `SESSION_SECRET`), httpOnly, SameSite=Lax cookie holding its expiry, valid 30 days; `Secure` in production. No server-side sessions. All `/api/*` routes except `/api/health`, `/api/session`, `/api/login`, and `/api/logout` return 401 without it. Failed logins are limited to 10 per IP per 15 minutes. The client shows a login screen on any 401.
+
+Locally, leaving `APP_PASSWORD` unset disables the gate. In production (`NODE_ENV=production`, set by the Dockerfile) the server refuses to start without `APP_PASSWORD`, `SESSION_SECRET`, and `TURSO_DATABASE_URL`.
 
 ## Views (in build priority)
 
@@ -135,7 +137,7 @@ Cozy farm-game inspired, **original** pixel-art styling — no copied game asset
 2. ✅ Cozy UI foundation: palette, panels, fonts, crop-stage icons.
 3. ✅ Table view: CRUD, status history, detail panel.
 4. ✅ Autofill — free extraction from links, plus Claude for pasted descriptions and partial pages.
-5. Password gate → deploy to Render.
+5. ✅ Password gate → deploy to Render.
 6. Dashboard.
 7. Upcoming.
 

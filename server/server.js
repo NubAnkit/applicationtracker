@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import dns from 'node:dns/promises';
 import net from 'node:net';
 import path from 'node:path';
@@ -10,6 +11,11 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3000;
 
 // Turso in production; a local SQLite file when the env vars aren't set.
+// Render's free disk is wiped on every deploy, so a local file there would silently lose data.
+if (process.env.NODE_ENV === 'production' && !process.env.TURSO_DATABASE_URL) {
+  console.error('TURSO_DATABASE_URL must be set in production; the local disk does not persist.');
+  process.exit(1);
+}
 const db = createClient(
   process.env.TURSO_DATABASE_URL
     ? { url: process.env.TURSO_DATABASE_URL, authToken: process.env.TURSO_AUTH_TOKEN }
@@ -395,12 +401,99 @@ function claudeErrorMessage(err) {
   return null;
 }
 
+// ---------- Auth ----------
+// A single shared password. Logging in sets a signed, httpOnly cookie holding its
+// expiry time and an HMAC of it, so the server stores no sessions.
+
+const APP_PASSWORD = process.env.APP_PASSWORD;
+const SESSION_SECRET = process.env.SESSION_SECRET;
+const IS_PRODUCTION = process.env.NODE_ENV === 'production';
+const SESSION_COOKIE = 'session';
+const SESSION_DAYS = 30;
+
+if (IS_PRODUCTION && (!APP_PASSWORD || !SESSION_SECRET)) {
+  console.error('APP_PASSWORD and SESSION_SECRET must be set in production.');
+  process.exit(1);
+}
+const authEnabled = Boolean(APP_PASSWORD);
+if (!authEnabled) console.warn('APP_PASSWORD is not set: the API is open (fine for local development only).');
+// Locally a password may be set without a secret; a random one just means logins don't survive restarts.
+const sessionKey = SESSION_SECRET ?? crypto.randomBytes(32).toString('hex');
+
+const sign = (value) => crypto.createHmac('sha256', sessionKey).update(value).digest('base64url');
+
+// Constant-time comparison that also works for strings of different lengths.
+const safeEqual = (a, b) => {
+  const ha = crypto.createHash('sha256').update(a).digest();
+  const hb = crypto.createHash('sha256').update(b).digest();
+  return crypto.timingSafeEqual(ha, hb);
+};
+
+function readCookie(req, name) {
+  for (const part of (req.headers.cookie ?? '').split(';')) {
+    const [k, ...v] = part.trim().split('=');
+    if (k === name) return decodeURIComponent(v.join('='));
+  }
+  return null;
+}
+
+function isLoggedIn(req) {
+  if (!authEnabled) return true;
+  const [expires, signature] = (readCookie(req, SESSION_COOKIE) ?? '').split('.');
+  return Boolean(expires && signature) && safeEqual(signature, sign(expires)) && Number(expires) > Date.now();
+}
+
+function setSessionCookie(res, value, maxAgeMs) {
+  res.cookie(SESSION_COOKIE, value, { httpOnly: true, secure: IS_PRODUCTION, sameSite: 'lax', maxAge: maxAgeMs, path: '/' });
+}
+
+// Slows password guessing: 10 failed attempts per IP per 15 minutes.
+const failedLogins = new Map();
+const LOGIN_WINDOW_MS = 15 * 60_000;
+const MAX_FAILED_LOGINS = 10;
+
+function tooManyFailures(ip) {
+  const entry = failedLogins.get(ip);
+  if (!entry || entry.resetAt < Date.now()) return false;
+  return entry.count >= MAX_FAILED_LOGINS;
+}
+
+function recordFailure(ip) {
+  const entry = failedLogins.get(ip);
+  if (!entry || entry.resetAt < Date.now()) failedLogins.set(ip, { count: 1, resetAt: Date.now() + LOGIN_WINDOW_MS });
+  else entry.count++;
+}
+
 // ---------- App ----------
 
 const app = express();
-app.use(express.json());
+app.set('trust proxy', 1); // Render terminates TLS in front of us; needed for req.ip and secure cookies
+app.use(express.json({ limit: '200kb' }));
 
 app.get('/api/health', (req, res) => res.json({ ok: true }));
+
+app.get('/api/session', (req, res) => res.json({ authenticated: isLoggedIn(req), authEnabled }));
+
+app.post('/api/login', (req, res) => {
+  if (!authEnabled) return res.json({ authenticated: true });
+  if (tooManyFailures(req.ip)) return res.status(429).json({ error: 'Too many attempts. Try again in 15 minutes.' });
+  if (typeof req.body?.password !== 'string' || !safeEqual(req.body.password, APP_PASSWORD)) {
+    recordFailure(req.ip);
+    return res.status(401).json({ error: 'Wrong password.' });
+  }
+  failedLogins.delete(req.ip);
+  const expires = String(Date.now() + SESSION_DAYS * 86_400_000);
+  setSessionCookie(res, `${expires}.${sign(expires)}`, SESSION_DAYS * 86_400_000);
+  res.json({ authenticated: true });
+});
+
+app.post('/api/logout', (req, res) => {
+  setSessionCookie(res, '', 0);
+  res.json({ authenticated: false });
+});
+
+// Everything below requires a login.
+app.use('/api', (req, res, next) => (isLoggedIn(req) ? next() : res.status(401).json({ error: 'Please log in.' })));
 
 // Applications
 

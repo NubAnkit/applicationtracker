@@ -171,6 +171,35 @@ main {
   background: var(--parchment);
 }
 
+.tab--logout {
+  font-size: 0.9rem;
+  color: var(--parchment-dark);
+  background: var(--wood-dark);
+}
+
+/* ---------- Login ---------- */
+
+.login {
+  max-width: 420px;
+  margin: 24px auto 0;
+}
+
+.login__form {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.login__form p {
+  margin: 0;
+}
+
+.login__form .field {
+  justify-self: stretch;
+  text-align: left;
+}
+
 /* ---------- Panel ---------- */
 
 .panel {

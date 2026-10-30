@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { AUTH_REQUIRED_EVENT, api } from './api'
 import { CropIcon } from './components/CropIcon'
+import { Login } from './components/Login'
 import { Panel } from './components/Panel'
 import { StatusChip } from './components/StatusChip'
 import { STAGES } from './stages'
@@ -13,16 +15,52 @@ const TABS = [
 
 type TabKey = (typeof TABS)[number]['key']
 
+type AuthState = 'checking' | 'in' | 'out'
+
 function App() {
   const [tab, setTab] = useState<TabKey>('applications')
+  const [auth, setAuth] = useState<AuthState>('checking')
+  const [authEnabled, setAuthEnabled] = useState(false)
+
+  useEffect(() => {
+    api.session().then(
+      (s) => {
+        setAuthEnabled(Boolean(s.authEnabled))
+        setAuth(s.authenticated ? 'in' : 'out')
+      },
+      () => setAuth('out'),
+    )
+    // Any 401 from the API (e.g. an expired session) sends us back to the login screen.
+    const onAuthRequired = () => setAuth('out')
+    window.addEventListener(AUTH_REQUIRED_EVENT, onAuthRequired)
+    return () => window.removeEventListener(AUTH_REQUIRED_EVENT, onAuthRequired)
+  }, [])
+
+  async function logout() {
+    await api.logout().catch(() => null)
+    setAuth('out')
+  }
+
+  const header = (
+    <header className="sign">
+      <CropIcon stage="interviewing" size={40} />
+      <h1>Application Tracker</h1>
+      <CropIcon stage="offer" size={40} />
+    </header>
+  )
+
+  if (auth !== 'in') {
+    return (
+      <div className="app">
+        {header}
+        {auth === 'out' && <Login onLoggedIn={() => setAuth('in')} />}
+      </div>
+    )
+  }
 
   return (
     <div className="app">
-      <header className="sign">
-        <CropIcon stage="interviewing" size={40} />
-        <h1>Application Tracker</h1>
-        <CropIcon stage="offer" size={40} />
-      </header>
+      {header}
 
       <nav className="tabs" aria-label="Views">
         {TABS.map((t) => (
@@ -35,6 +73,11 @@ function App() {
             {t.label}
           </button>
         ))}
+        {authEnabled && (
+          <button className="tab tab--logout" onClick={logout}>
+            Log out
+          </button>
+        )}
       </nav>
 
       <main>
