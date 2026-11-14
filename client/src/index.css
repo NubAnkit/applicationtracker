@@ -1434,30 +1434,6 @@ textarea.input {
   --note-edge: var(--gold-dark);
 }
 
-.note--quiet {
-  --note-edge: var(--wood-light);
-}
-
-.note--quiet::before {
-  background: var(--wood);
-  box-shadow: 0 2px 0 0 var(--wood-dark);
-}
-
-.due--quiet {
-  font-weight: 700;
-  color: var(--ink-soft);
-}
-
-.note__actions {
-  display: flex;
-  gap: 4px;
-}
-
-.board-group__hint {
-  margin: -6px 0 12px;
-  font-size: 0.9rem;
-}
-
 .note--done {
   opacity: 0.7;
 }
