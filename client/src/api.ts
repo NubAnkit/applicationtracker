@@ -1,4 +1,13 @@
-import type { AppEvent, Application, ApplicationInput, AutofillResult, EventInput, HistoryEntry } from './types'
+import type {
+  AppEvent,
+  Application,
+  ApplicationInput,
+  AutofillResult,
+  EventInput,
+  HistoryEntry,
+  PracticeAttempt,
+  PracticeProblem,
+} from './types'
 
 export const AUTH_REQUIRED_EVENT = 'auth-required'
 
@@ -40,6 +49,12 @@ export const api = {
   createEvent: (data: EventInput) => request<AppEvent>('/events', send('POST', data)),
   updateEvent: (id: number, data: EventInput) => request<AppEvent>(`/events/${id}`, send('PATCH', data)),
   deleteEvent: (id: number) => request<void>(`/events/${id}`, { method: 'DELETE' }),
+
+  listPractice: () => request<{ problems: PracticeProblem[]; attempts: PracticeAttempt[] }>('/practice'),
+  importPractice: (text: string) => request<{ added: number; skipped: number; errors: string[] }>('/practice/import', send('POST', { text })),
+  updateAttempt: (id: number, data: Partial<Pick<PracticeAttempt, 'guess_correct' | 'result'>>) =>
+    request<PracticeAttempt>(`/practice/attempts/${id}`, send('PATCH', data)),
+  deleteAttempt: (id: number) => request<void>(`/practice/attempts/${id}`, { method: 'DELETE' }),
 
   features: () => request<{ claude: boolean }>('/features'),
   autofill: (input: { url: string } | { text: string }) => request<AutofillResult>('/autofill', send('POST', input)),

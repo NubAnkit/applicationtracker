@@ -8,12 +8,14 @@ import { StatusChip } from './components/StatusChip'
 import { STAGES } from './stages'
 import { ApplicationsView } from './views/ApplicationsView'
 import { DashboardView } from './views/DashboardView'
+import { PracticeView } from './views/PracticeView'
 import { UpcomingView } from './views/UpcomingView'
 
 const TABS = [
   { key: 'applications', label: 'Applications' },
   { key: 'dashboard', label: 'Dashboard' },
   { key: 'upcoming', label: 'Upcoming' },
+  { key: 'practice', label: 'Practice' },
 ] as const
 
 type TabKey = (typeof TABS)[number]['key']
@@ -108,6 +110,7 @@ function App() {
 
         {tab === 'dashboard' && <DashboardView />}
         {tab === 'upcoming' && <UpcomingView />}
+        {tab === 'practice' && <PracticeView />}
       </main>
     </div>
   )

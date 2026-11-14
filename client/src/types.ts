@@ -57,3 +57,25 @@ export const EVENT_TYPES: { key: EventType; label: string }[] = [
   { key: 'deadline', label: 'Deadline' },
   { key: 'other', label: 'Other' },
 ]
+
+export type PracticeResult = 'alone' | 'hints' | 'solution'
+
+export interface PracticeProblem {
+  id: number
+  name: string
+  topic: string | null
+  created_at: string
+}
+
+export interface PracticeAttempt {
+  id: number
+  problem_id: number
+  attempted_on: string // YYYY-MM-DD
+  guessed_pattern: string | null
+  actual_pattern: string | null
+  result: PracticeResult
+  hints: number | null
+  guess_correct: number | null // 1 right, 0 wrong, null unknown
+  takeaway: string | null
+}
+

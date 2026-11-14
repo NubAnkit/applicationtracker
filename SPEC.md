@@ -67,6 +67,9 @@ applications   id, company, position, location, work_mode (remote|hybrid|onsite)
 status_history id, application_id, status, changed_at
 events         id, application_id, type (oa|interview|deadline|other), title,
                due_at, done
+practice_problems  id, name (unique, case-insensitive), topic, created_at
+practice_attempts  id, problem_id, attempted_on, guessed_pattern, actual_pattern,
+                   result (alone|hints|solution), hints, guess_correct (1/0/null), takeaway
 ```
 
 - No passwords are stored. `account_email` records which login was used on a company portal.
@@ -86,6 +89,11 @@ GET    /api/events                      (optionally ?application_id=)
 POST   /api/events
 PATCH  /api/events/:id
 DELETE /api/events/:id
+
+GET    /api/practice                   { problems, attempts }
+POST   /api/practice/import            { text }  →  { added, skipped, errors }
+PATCH  /api/practice/attempts/:id      guess_correct, result
+DELETE /api/practice/attempts/:id      (removes the problem when no attempts remain)
 
 POST   /api/autofill    { url } | { text }  →  suggested fields
 POST   /api/login, /api/logout          (password gate, before deploy)
@@ -122,6 +130,8 @@ Locally, leaving `APP_PASSWORD` unset disables the gate. In production (`NODE_EN
 2. **Dashboard** ("Harvest Report") — date-range filter (all / 90 / 30 days) scoping everything; stat tiles (sent, heard back incl. rejections, reached interviews, offers, median reply time, still growing); "How far they got" ranked bars (applications that ever reached each stage, from `status_history`); applications per week (columns by applied date, Monday weeks). Hand-built SVG/HTML, one validated mark color (`--chart-mark`, ≥3:1 on `--paper`), hover/focus tooltips, and a "Show as table" view per chart.
 3. **Upcoming** ("Bulletin Board") — open events as pinned paper notes, grouped Overdue / Today / This week / Later / No date and sorted by due date; each shows company, position, status chip, and a Done checkbox (updates instantly, reverts on failure). Done events fold into a collapsible "Done" list. Clicking a note opens the application detail. A "Pin a reminder" form adds an event to any application. The Upcoming tab shows a badge counting open events due within 3 days (overdue included), refreshed on login and on every tab switch.
 
+4. **Practice** ("Practice Plot") — NeetCode tracking fed by the Claude coach Project. Paste the coach's log lines (`| date | problem | guessed | actual | result | takeaway |`, or the whole progress log); the server parses them, skips exact repeats, derives the topic from the actual pattern, and judges the guess with keyword/substring matching (flippable per attempt). Redo rule: solution → 1 day, hints → 3, alone → 14, alone twice in a row → 30. Mastery reuses crop sprites by alone-streak (seed → sprout → seedling → growing → harvested). Shows stat tiles (problems, pattern-spotted %, solved alone on latest try, due), a "Due for a redo" list, a problems table, per-topic pattern accuracy, and a per-problem detail with attempts, a LeetCode link, and "Copy coach prompt" — which includes the attempt history but never the pattern or takeaway.
+
 ## Look & feel
 
 Cozy farm-game inspired, **original** pixel-art styling — no copied game assets, fonts, or UI.
@@ -141,5 +151,6 @@ Cozy farm-game inspired, **original** pixel-art styling — no copied game asset
 5. ✅ Password gate → deploy to Render.
 6. ✅ Dashboard.
 7. ✅ Upcoming.
+8. ✅ Practice Plot (NeetCode tracking with coach-log import).
 
 Note: Render's free tier sleeps after ~15 min idle; first load afterwards takes ~30–60s.

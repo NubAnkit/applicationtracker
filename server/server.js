@@ -60,6 +60,25 @@ async function initSchema() {
     )`,
     'CREATE INDEX IF NOT EXISTS idx_history_app ON status_history(application_id)',
     'CREATE INDEX IF NOT EXISTS idx_events_app ON events(application_id)',
+    `CREATE TABLE IF NOT EXISTS practice_problems (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      topic TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`,
+    `CREATE TABLE IF NOT EXISTS practice_attempts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      problem_id INTEGER NOT NULL,
+      attempted_on TEXT NOT NULL,
+      guessed_pattern TEXT,
+      actual_pattern TEXT,
+      result TEXT NOT NULL,
+      hints INTEGER,
+      guess_correct INTEGER,
+      takeaway TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`,
+    'CREATE INDEX IF NOT EXISTS idx_attempts_problem ON practice_attempts(problem_id)',
   ], 'write');
 }
 
@@ -401,6 +420,83 @@ function claudeErrorMessage(err) {
   return null;
 }
 
+// ---------- Practice (NeetCode) ----------
+// Attempts are imported from the coach chat's log lines:
+//   | 2026-11-13 | Two Sum | Hashing | Arrays & Hashing (complement lookup) | Hints (2) | takeaway |
+
+const PRACTICE_TOPICS = [
+  'Arrays & Hashing', 'Two Pointers', 'Sliding Window', 'Stack', 'Binary Search', 'Linked List', 'Trees', 'Tries',
+  'Heap / Priority Queue', 'Backtracking', 'Graphs', 'Advanced Graphs', '1-D DP', '2-D DP', 'Greedy', 'Intervals',
+  'Math & Geometry', 'Bit Manipulation',
+];
+const PRACTICE_RESULTS = ['alone', 'hints', 'solution'];
+
+// Words in a guess that point at a topic, for judging whether the guess was right.
+const TOPIC_KEYWORDS = [
+  [/hash|map|set|frequency|count/, ['Arrays & Hashing']],
+  [/two.?pointer/, ['Two Pointers']],
+  [/sliding|window/, ['Sliding Window']],
+  [/stack|monotonic/, ['Stack']],
+  [/binary.?search/, ['Binary Search']],
+  [/linked.?list|fast.?slow/, ['Linked List']],
+  [/tree|bst|binary tree/, ['Trees']],
+  [/trie|prefix tree/, ['Tries']],
+  [/heap|priority/, ['Heap / Priority Queue']],
+  [/backtrack|permutation|subset|combination/, ['Backtracking']],
+  [/graph|bfs|dfs|union.?find|topolog|dijkstra|mst/, ['Graphs', 'Advanced Graphs']],
+  [/\bdp\b|dynamic|memo|tabulation/, ['1-D DP', '2-D DP']],
+  [/greedy/, ['Greedy']],
+  [/interval/, ['Intervals']],
+  [/math|geometry|matrix/, ['Math & Geometry']],
+  [/bit|xor/, ['Bit Manipulation']],
+];
+
+const norm = (s) => (s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+// "Arrays & Hashing (hash set)" → "Arrays & Hashing" when it names a known topic.
+function topicOf(actual) {
+  const base = (actual ?? '').split('(')[0].trim();
+  return PRACTICE_TOPICS.find((t) => norm(t) === norm(base)) ?? (base || null);
+}
+
+function guessMatches(guess, actual) {
+  const g = norm(guess);
+  const a = norm(actual);
+  if (!g || !a) return null;
+  if (a.includes(g) || g.includes(norm(topicOf(actual)))) return true;
+  const topic = topicOf(actual);
+  return TOPIC_KEYWORDS.some(([re, topics]) => re.test(g) && topics.includes(topic));
+}
+
+function parseResult(text) {
+  const t = (text ?? '').toLowerCase();
+  if (t.includes('solution')) return { result: 'solution', hints: null };
+  const hints = t.match(/hints?\s*\(?\s*(\d+)/);
+  if (hints || t.includes('hint')) return { result: 'hints', hints: hints ? Number(hints[1]) : null };
+  if (t.includes('alone')) return { result: 'alone', hints: 0 };
+  return null;
+}
+
+// Returns { rows, errors } from pasted markdown table lines; header and separator rows are skipped.
+function parseLogLines(text) {
+  const rows = [];
+  const errors = [];
+  for (const line of text.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('|')) continue;
+    const cells = trimmed.replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(cells[0] ?? '')) continue; // header, separator, or prose
+    const [date, name, guessed, actual, resultText, ...rest] = cells;
+    const parsed = parseResult(resultText);
+    if (!name || !parsed) {
+      errors.push(`Couldn't read: ${trimmed.slice(0, 80)}`);
+      continue;
+    }
+    rows.push({ date, name, guessed: guessed || null, actual: actual || null, ...parsed, takeaway: rest.join(' | ') || null });
+  }
+  return { rows, errors };
+}
+
 // ---------- Auth ----------
 // A single shared password. Logging in sets a signed, httpOnly cookie holding its
 // expiry time and an HMAC of it, so the server stores no sessions.
@@ -625,6 +721,91 @@ app.delete('/api/events/:id', async (req, res) => {
 });
 
 // Autofill
+
+// Practice
+
+app.get('/api/practice', async (req, res) => {
+  const [problems, attempts] = await db.batch([
+    'SELECT * FROM practice_problems ORDER BY name',
+    'SELECT * FROM practice_attempts ORDER BY attempted_on, id',
+  ], 'read');
+  res.json({ problems: problems.rows, attempts: attempts.rows });
+});
+
+app.post('/api/practice/import', async (req, res) => {
+  if (typeof req.body?.text !== 'string') return res.status(400).json({ error: 'Paste some log lines.' });
+  const { rows, errors } = parseLogLines(req.body.text);
+  if (rows.length === 0) {
+    return res.status(400).json({ error: errors[0] ?? 'No log lines found. They start with | and a date, like | 2026-11-13 | Two Sum | … |' });
+  }
+
+  let added = 0;
+  let skipped = 0;
+  const tx = await db.transaction('write');
+  try {
+    for (const r of rows) {
+      const topic = topicOf(r.actual);
+      await tx.execute({
+        sql: `INSERT INTO practice_problems (name, topic) VALUES (?, ?)
+              ON CONFLICT(name) DO UPDATE SET topic = COALESCE(excluded.topic, topic)`,
+        args: [r.name, topic],
+      });
+      const { rows: [problem] } = await tx.execute({ sql: 'SELECT id FROM practice_problems WHERE name = ?', args: [r.name] });
+      // The same line pasted twice is skipped, so pasting the whole log again is safe.
+      const { rows: dupes } = await tx.execute({
+        sql: 'SELECT 1 FROM practice_attempts WHERE problem_id = ? AND attempted_on = ? AND result = ? AND COALESCE(hints, -1) = COALESCE(?, -1)',
+        args: [problem.id, r.date, r.result, r.hints],
+      });
+      if (dupes.length) {
+        skipped++;
+        continue;
+      }
+      const correct = guessMatches(r.guessed, r.actual);
+      await tx.execute({
+        sql: `INSERT INTO practice_attempts (problem_id, attempted_on, guessed_pattern, actual_pattern, result, hints, guess_correct, takeaway)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [problem.id, r.date, r.guessed, r.actual, r.result, r.hints, correct === null ? null : Number(correct), r.takeaway],
+      });
+      added++;
+    }
+    await tx.commit();
+  } finally {
+    tx.close();
+  }
+  res.json({ added, skipped, errors });
+});
+
+app.patch('/api/practice/attempts/:id', async (req, res) => {
+  const updates = {};
+  if (req.body?.guess_correct !== undefined) updates.guess_correct = req.body.guess_correct === null ? null : Number(Boolean(req.body.guess_correct));
+  if (req.body?.result !== undefined) {
+    if (!PRACTICE_RESULTS.includes(req.body.result)) return res.status(400).json({ error: 'Invalid result' });
+    updates.result = req.body.result;
+  }
+  if (Object.keys(updates).length === 0) return res.status(400).json({ error: 'No fields to update' });
+  const cols = Object.keys(updates);
+  const result = await db.execute({
+    sql: `UPDATE practice_attempts SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ? RETURNING *`,
+    args: [...Object.values(updates), Number(req.params.id)],
+  });
+  if (result.rows.length === 0) return res.status(404).json({ error: 'Not found' });
+  res.json(result.rows[0]);
+});
+
+app.delete('/api/practice/attempts/:id', async (req, res) => {
+  const id = Number(req.params.id);
+  const { rows } = await db.execute({ sql: 'SELECT problem_id FROM practice_attempts WHERE id = ?', args: [id] });
+  if (rows.length === 0) return res.status(404).json({ error: 'Not found' });
+  // A problem with no attempts left is removed too.
+  await db.batch([
+    { sql: 'DELETE FROM practice_attempts WHERE id = ?', args: [id] },
+    {
+      sql: 'DELETE FROM practice_problems WHERE id = ? AND NOT EXISTS (SELECT 1 FROM practice_attempts WHERE problem_id = ?)',
+      args: [rows[0].problem_id, rows[0].problem_id],
+    },
+  ], 'write');
+  res.status(204).end();
+});
 
 app.get('/api/features', (req, res) => res.json({ claude: Boolean(claude) }));
 
