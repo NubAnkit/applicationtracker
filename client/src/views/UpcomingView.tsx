@@ -6,9 +6,9 @@ import { DueLabel } from '../components/DueLabel'
 import { Modal } from '../components/Modal'
 import { Panel } from '../components/Panel'
 import { StatusChip } from '../components/StatusChip'
-import { daysUntil, todayISO } from '../format'
+import { daysSince, daysUntil, todayISO } from '../format'
 import type { StageKey } from '../stages'
-import { EVENT_TYPES, type AppEvent, type Application, type EventType } from '../types'
+import { EVENT_TYPES, type AppEvent, type Application, type EventType, type HistoryEntry } from '../types'
 
 type GroupKey = 'overdue' | 'today' | 'week' | 'later' | 'undated'
 
@@ -28,20 +28,26 @@ function groupOf(ev: AppEvent): GroupKey {
   return n <= 7 ? 'week' : 'later'
 }
 
+// Applications still in progress with no status change for this long, and nothing coming up.
+const QUIET_DAYS = 14
+const QUIET_STAGES = new Set<StageKey>(['applied', 'oa', 'screen', 'interviewing'])
+
 const typeLabel = (type: EventType) => EVENT_TYPES.find((t) => t.key === type)?.label ?? type
 
 export function UpcomingView() {
   const [apps, setApps] = useState<Application[]>([])
   const [events, setEvents] = useState<AppEvent[]>([])
+  const [history, setHistory] = useState<HistoryEntry[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<number | null>(null)
 
   const load = () =>
-    Promise.all([api.listApplications(), api.listAllEvents()]).then(
-      ([a, e]) => {
+    Promise.all([api.listApplications(), api.listAllEvents(), api.getAllHistory()]).then(
+      ([a, e, h]) => {
         setApps(a)
         setEvents(e)
+        setHistory(h)
         setError(null)
       },
       (e: Error) => setError(e.message),
@@ -65,6 +71,29 @@ export function UpcomingView() {
     finished.sort((a, b) => (b.due_at ?? '').localeCompare(a.due_at ?? ''))
     return { groups: byGroup, done: finished }
   }, [events, appById])
+
+  const quiet = useMemo(() => {
+    const lastChange = new Map<number, string>()
+    for (const h of history) {
+      const prev = lastChange.get(h.application_id)
+      if (!prev || h.changed_at > prev) lastChange.set(h.application_id, h.changed_at)
+    }
+    const hasUpcoming = new Set(events.filter((e) => !e.done && e.due_at && daysUntil(e.due_at) >= 0).map((e) => e.application_id))
+    return apps
+      .filter((a) => QUIET_STAGES.has(a.status) && !hasUpcoming.has(a.id))
+      .map((app) => ({ app, days: daysSince(lastChange.get(app.id) ?? app.updated_at) }))
+      .filter((q) => q.days >= QUIET_DAYS)
+      .sort((a, b) => b.days - a.days)
+  }, [apps, events, history])
+
+  async function markRejected(app: Application) {
+    try {
+      replaceApp(await api.updateApplication(app.id, { status: 'rejected' }))
+      setHistory(await api.getAllHistory())
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
 
   // Updates right away so the checkbox responds instantly; reverts if saving fails.
   async function toggleDone(ev: AppEvent) {
@@ -115,7 +144,7 @@ export function UpcomingView() {
           <p className="muted">Loading…</p>
         ) : (
           <>
-            {openCount === 0 && (
+            {openCount === 0 && quiet.length === 0 && (
               <div className="empty">
                 <CropIcon stage="oa" size={96} />
                 <p className="empty__title">Nothing pinned to the board</p>
@@ -136,6 +165,39 @@ export function UpcomingView() {
                   </section>
                 )
               })}
+
+            {quiet.length > 0 && (
+              <section className="board-group board-group--quiet">
+                <h3>
+                  Gone quiet <span className="board-group__count">{quiet.length}</span>
+                </h3>
+                <p className="muted board-group__hint">No status change in 2+ weeks and nothing coming up. Follow up, or mark it rejected.</p>
+                <ul className="notes">
+                  {quiet.map(({ app, days }) => (
+                    <li key={app.id} className="note note--quiet">
+                      <div className="note__top">
+                        <span className="note__type">No reply</span>
+                        <span className="due due--quiet">{days} days quiet</span>
+                      </div>
+                      <button className="link-button note__app" onClick={() => setSelectedId(app.id)}>
+                        {app.company} · <span>{app.position}</span>
+                      </button>
+                      <div className="note__bottom">
+                        <StatusChip stage={app.status} />
+                        <div className="note__actions">
+                          <button className="btn btn--small" onClick={() => setSelectedId(app.id)}>
+                            Open
+                          </button>
+                          <button className="btn btn--small btn--danger" onClick={() => markRejected(app)}>
+                            Mark rejected
+                          </button>
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
             {done.length > 0 && (
               <details className="board-done">
@@ -163,7 +225,10 @@ export function UpcomingView() {
         <Modal title={selected.company} onClose={() => setSelectedId(null)}>
           <ApplicationDetail
             app={selected}
-            onStatusChange={async (status: StageKey) => replaceApp(await api.updateApplication(selected.id, { status }))}
+            onStatusChange={async (status: StageKey) => {
+              replaceApp(await api.updateApplication(selected.id, { status }))
+              setHistory(await api.getAllHistory())
+            }}
             onSave={replaceApp}
             onDelete={() => {
               setApps((list) => list.filter((a) => a.id !== selected.id))

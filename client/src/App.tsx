@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { AUTH_REQUIRED_EVENT, api } from './api'
 import { CropIcon } from './components/CropIcon'
 import { Login } from './components/Login'
+import { daysUntil } from './format'
 import { Panel } from './components/Panel'
 import { StatusChip } from './components/StatusChip'
 import { STAGES } from './stages'
@@ -38,6 +39,16 @@ function App() {
     return () => window.removeEventListener(AUTH_REQUIRED_EVENT, onAuthRequired)
   }, [])
 
+  // Open events due within 3 days (overdue included), shown as a count on the Upcoming tab.
+  const [dueSoon, setDueSoon] = useState(0)
+  useEffect(() => {
+    if (auth !== 'in') return
+    api.listAllEvents().then(
+      (events) => setDueSoon(events.filter((e) => !e.done && e.due_at && daysUntil(e.due_at) <= 3).length),
+      () => setDueSoon(0),
+    )
+  }, [auth, tab])
+
   async function logout() {
     await api.logout().catch(() => null)
     setAuth('out')
@@ -73,6 +84,11 @@ function App() {
             onClick={() => setTab(t.key)}
           >
             {t.label}
+            {t.key === 'upcoming' && dueSoon > 0 && (
+              <span className="tab__badge" aria-label={`${dueSoon} due within 3 days`}>
+                {dueSoon}
+              </span>
+            )}
           </button>
         ))}
         {authEnabled && (

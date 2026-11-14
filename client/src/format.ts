@@ -42,6 +42,11 @@ export const pct = (share: number) => `${Math.round(share * 100)}%`
 export const plural = (n: number, word: string, many = `${word}s`) => `${n} ${n === 1 ? word : many}`
 export const formatWeek = (start: string) => formatDate(parseDay(start)).replace(/,? \d{4}$/, '')
 
+// Whole days since a timestamp.
+export function daysSince(ts: string): number {
+  return Math.floor((Date.now() - parseTimestamp(ts).getTime()) / DAY_MS)
+}
+
 // Whole days between two timestamps.
 export function daysBetween(fromTs: string, toTs: string): number {
   return Math.round((parseTimestamp(toTs).getTime() - parseTimestamp(fromTs).getTime()) / DAY_MS)

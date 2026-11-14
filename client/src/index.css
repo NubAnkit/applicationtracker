@@ -178,6 +178,19 @@ main {
   background: var(--parchment);
 }
 
+.tab__badge {
+  display: inline-block;
+  min-width: 20px;
+  margin-left: 8px;
+  padding: 0 5px;
+  font-size: 0.85rem;
+  line-height: 18px;
+  text-align: center;
+  color: #fff;
+  background: var(--berry);
+  box-shadow: 0 2px 0 0 #8f3424;
+}
+
 .tab--logout {
   font-size: 0.9rem;
   color: var(--parchment-dark);
@@ -1419,6 +1432,30 @@ textarea.input {
 
 .note--today {
   --note-edge: var(--gold-dark);
+}
+
+.note--quiet {
+  --note-edge: var(--wood-light);
+}
+
+.note--quiet::before {
+  background: var(--wood);
+  box-shadow: 0 2px 0 0 var(--wood-dark);
+}
+
+.due--quiet {
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.note__actions {
+  display: flex;
+  gap: 4px;
+}
+
+.board-group__hint {
+  margin: -6px 0 12px;
+  font-size: 0.9rem;
 }
 
 .note--done {
