@@ -573,6 +573,12 @@ app.get('/api/applications/:id/history', async (req, res) => {
   res.json(rows);
 });
 
+// Every status change, for the dashboard.
+app.get('/api/history', async (req, res) => {
+  const { rows } = await db.execute('SELECT * FROM status_history ORDER BY changed_at, id');
+  res.json(rows);
+});
+
 // Events
 
 app.get('/api/events', async (req, res) => {

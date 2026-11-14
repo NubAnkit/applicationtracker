@@ -23,6 +23,13 @@
 
   --grass: #7cb35a;
 
+  /* Charts: mark validated against --paper (contrast >= 3:1); grid one step off the surface */
+  --chart-surface: var(--paper);
+  --chart-mark: #4f9a33;
+  --chart-mark-hover: #5fa83b;
+  --chart-grid: #ecdfbf;
+  --chart-axis: #c9b07a;
+
   --font-pixel: 'Pixelify Sans', ui-monospace, monospace;
   --font-body: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
@@ -1085,6 +1092,257 @@ textarea.input {
   content: '▾';
 }
 
+/* ---------- Dashboard ---------- */
+
+.range-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.range-filter__option {
+  padding: 4px 12px;
+  font-size: 0.95rem;
+  color: var(--ink-soft);
+  background: var(--paper);
+  border: 0;
+  cursor: pointer;
+  box-shadow:
+    0 -2px 0 0 var(--parchment-dark),
+    0 2px 0 0 var(--parchment-dark),
+    -2px 0 0 0 var(--parchment-dark),
+    2px 0 0 0 var(--parchment-dark);
+}
+
+.range-filter__option:hover {
+  color: var(--ink);
+}
+
+.range-filter__option--active {
+  color: var(--ink);
+  background: var(--parchment-dark);
+  box-shadow:
+    0 -2px 0 0 var(--wood),
+    0 2px 0 0 var(--wood),
+    -2px 0 0 0 var(--wood),
+    2px 0 0 0 var(--wood);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 14px;
+}
+
+.stat {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: 12px 14px;
+  background: var(--paper);
+  box-shadow:
+    0 -2px 0 0 var(--parchment-dark),
+    0 2px 0 0 var(--parchment-dark),
+    -2px 0 0 0 var(--parchment-dark),
+    2px 0 0 0 var(--parchment-dark);
+}
+
+.stat__label {
+  font-family: var(--font-pixel);
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+
+/* Same sans as body text, proportional figures */
+.stat__value {
+  font-size: 1.9rem;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.stat__detail {
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+}
+
+.dashboard-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 32px;
+}
+
+.chart-subtitle {
+  margin: 0 0 16px;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+
+.funnel,
+.weekly {
+  position: relative;
+  padding: 12px;
+  background: var(--chart-surface);
+}
+
+.funnel {
+  display: grid;
+  gap: 12px;
+}
+
+.funnel__row {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  align-items: center;
+  gap: 10px;
+}
+
+.funnel__label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-pixel);
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.funnel__track {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Square at the baseline, 4px rounded data end */
+.funnel__bar {
+  flex: 0 0 auto;
+  height: 20px;
+  max-width: calc(100% - 64px);
+  background: var(--chart-mark);
+  border-radius: 0 4px 4px 0;
+  cursor: default;
+}
+
+.funnel__bar:hover,
+.funnel__bar:focus-visible {
+  background: var(--chart-mark-hover);
+}
+
+.funnel__value {
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.funnel__value small {
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
+.weekly svg {
+  display: block;
+  overflow: visible;
+}
+
+.chart-grid {
+  stroke: var(--chart-grid);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.chart-axis {
+  stroke: var(--chart-axis);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.chart-tick {
+  font-size: 11px;
+  fill: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-value {
+  font-size: 12px;
+  font-weight: 700;
+  fill: var(--ink);
+}
+
+.chart-mark {
+  fill: var(--chart-mark);
+}
+
+.chart-hit {
+  fill: transparent;
+  cursor: default;
+  outline: none;
+}
+
+.chart-hit:hover + .chart-mark,
+.chart-hit:focus-visible + .chart-mark {
+  fill: var(--chart-mark-hover);
+}
+
+.chart-hit:focus-visible {
+  fill: rgb(201 150 42 / 0.12);
+}
+
+/* Value leads, label follows */
+.chart-tip {
+  position: absolute;
+  z-index: 5;
+  display: grid;
+  gap: 1px;
+  padding: 6px 10px;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--paper);
+  transform: translate(-50%, calc(-100% - 10px));
+  pointer-events: none;
+  box-shadow:
+    0 -2px 0 0 var(--wood-dark),
+    0 2px 0 0 var(--wood-dark),
+    -2px 0 0 0 var(--wood-dark),
+    2px 0 0 0 var(--wood-dark),
+    4px 5px 0 0 rgb(0 0 0 / 0.15);
+}
+
+.chart-tip span {
+  color: var(--ink-soft);
+}
+
+.table-view {
+  margin-top: 12px;
+}
+
+.table-view summary {
+  font-size: 0.9rem;
+  color: var(--leaf-dark);
+  cursor: pointer;
+}
+
+.table-view table {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.table-view th,
+.table-view td {
+  padding: 4px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--parchment-dark);
+}
+
+.table-view th {
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
 /* ---------- Small screens ---------- */
 
 /* Table rows become stacked cards */
@@ -1152,6 +1410,11 @@ textarea.input {
 }
 
 @media (max-width: 600px) {
+  .funnel__row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
   .form__grid {
     grid-template-columns: 1fr;
   }

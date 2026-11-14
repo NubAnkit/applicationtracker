@@ -33,6 +33,7 @@ export const api = {
   updateApplication: (id: number, data: ApplicationInput) => request<Application>(`/applications/${id}`, send('PATCH', data)),
   deleteApplication: (id: number) => request<void>(`/applications/${id}`, { method: 'DELETE' }),
   getHistory: (id: number) => request<HistoryEntry[]>(`/applications/${id}/history`),
+  getAllHistory: () => request<HistoryEntry[]>('/history'),
 
   listEvents: (applicationId: number) => request<AppEvent[]>(`/events?application_id=${applicationId}`),
   createEvent: (data: EventInput) => request<AppEvent>('/events', send('POST', data)),

@@ -80,6 +80,7 @@ POST   /api/applications
 PATCH  /api/applications/:id
 DELETE /api/applications/:id
 GET    /api/applications/:id/history
+GET    /api/history                    (all status changes, for the dashboard)
 
 GET    /api/events                      (optionally ?application_id=)
 POST   /api/events
@@ -118,7 +119,7 @@ Locally, leaving `APP_PASSWORD` unset disables the gate. In production (`NODE_EN
 ## Views (in build priority)
 
 1. **Table** — columns: Company, Position, Location, Status, Applied, Next Deadline, Link. Inline status change, sortable headers, search. Filterable columns (Status, Location → work mode) have a funnel icon in the header that turns gold with a count when active; active filters also show as removable chips above the table. Row click opens a detail panel (notes, status timeline, events). "+ Add Application" opens URL autofill or manual entry. On phones, rows become stacked cards.
-2. **Dashboard** ("harvest report") — funnel/Sankey through stages, applications per week, response rate, time-to-response.
+2. **Dashboard** ("Harvest Report") — date-range filter (all / 90 / 30 days) scoping everything; stat tiles (sent, heard back incl. rejections, reached interviews, offers, median reply time, still growing); "How far they got" ranked bars (applications that ever reached each stage, from `status_history`); applications per week (columns by applied date, Monday weeks). Hand-built SVG/HTML, one validated mark color (`--chart-mark`, ≥3:1 on `--paper`), hover/focus tooltips, and a "Show as table" view per chart.
 3. **Upcoming** ("bulletin board") — OA deadlines and interviews sorted by urgency.
 
 ## Look & feel
@@ -138,7 +139,7 @@ Cozy farm-game inspired, **original** pixel-art styling — no copied game asset
 3. ✅ Table view: CRUD, status history, detail panel.
 4. ✅ Autofill — free extraction from links, plus Claude for pasted descriptions and partial pages.
 5. ✅ Password gate → deploy to Render.
-6. Dashboard.
+6. ✅ Dashboard.
 7. Upcoming.
 
 Note: Render's free tier sleeps after ~15 min idle; first load afterwards takes ~30–60s.

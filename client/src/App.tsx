@@ -6,6 +6,7 @@ import { Panel } from './components/Panel'
 import { StatusChip } from './components/StatusChip'
 import { STAGES } from './stages'
 import { ApplicationsView } from './views/ApplicationsView'
+import { DashboardView } from './views/DashboardView'
 
 const TABS = [
   { key: 'applications', label: 'Applications' },
@@ -88,7 +89,7 @@ function App() {
           </>
         )}
 
-        {tab === 'dashboard' && <ComingSoon title="Harvest Report" />}
+        {tab === 'dashboard' && <DashboardView />}
         {tab === 'upcoming' && <ComingSoon title="Bulletin Board" />}
       </main>
     </div>
