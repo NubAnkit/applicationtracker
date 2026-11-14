@@ -1343,6 +1343,172 @@ textarea.input {
   color: var(--ink-soft);
 }
 
+/* ---------- Bulletin board ---------- */
+
+.board-group {
+  margin-bottom: 24px;
+}
+
+.board-group h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  font-size: 1.05rem;
+}
+
+.board-group__count {
+  min-width: 22px;
+  padding: 0 6px;
+  font-size: 0.85rem;
+  line-height: 20px;
+  text-align: center;
+  color: var(--parchment);
+  background: var(--wood);
+}
+
+.board-group--overdue h3 {
+  color: var(--berry);
+}
+
+.board-group--overdue .board-group__count {
+  background: var(--berry);
+}
+
+.notes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A paper note with a pixel pin at the top */
+.note {
+  --note-edge: var(--parchment-dark);
+
+  position: relative;
+  display: grid;
+  gap: 6px;
+  padding: 16px 14px 12px;
+  background: var(--paper);
+  box-shadow:
+    0 -2px 0 0 var(--note-edge),
+    0 2px 0 0 var(--note-edge),
+    -2px 0 0 0 var(--note-edge),
+    2px 0 0 0 var(--note-edge),
+    4px 6px 0 0 rgb(0 0 0 / 0.12);
+}
+
+.note::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  background: var(--berry);
+  transform: translateX(-50%);
+  box-shadow: 0 2px 0 0 #8f3424;
+}
+
+.note--overdue {
+  --note-edge: var(--berry);
+}
+
+.note--today {
+  --note-edge: var(--gold-dark);
+}
+
+.note--done {
+  opacity: 0.7;
+}
+
+.note--done .note__title {
+  text-decoration: line-through;
+}
+
+.note--done::before {
+  background: var(--ink-soft);
+  box-shadow: none;
+}
+
+.note__top,
+.note__bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.note__type {
+  font-family: var(--font-pixel);
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.note__title {
+  margin: 0;
+  font-weight: 700;
+}
+
+.note__app {
+  font-weight: 600;
+}
+
+.note__app span {
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
+.note__done {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.note__done input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--leaf);
+}
+
+.board-done summary {
+  margin-bottom: 14px;
+  font-family: var(--font-pixel);
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.pin-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.pin-form .input {
+  width: auto;
+}
+
+.pin-form select:first-child {
+  flex: 1 1 220px;
+  min-width: 0; /* long "Company — Position" options would otherwise widen the page */
+  max-width: calc(100% - 4px);
+}
+
+.pin-form input:not([type='date']) {
+  flex: 1 1 180px;
+}
+
+.pin-form .error {
+  flex-basis: 100%;
+}
+
 /* ---------- Small screens ---------- */
 
 /* Table rows become stacked cards */

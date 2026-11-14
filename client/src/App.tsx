@@ -7,6 +7,7 @@ import { StatusChip } from './components/StatusChip'
 import { STAGES } from './stages'
 import { ApplicationsView } from './views/ApplicationsView'
 import { DashboardView } from './views/DashboardView'
+import { UpcomingView } from './views/UpcomingView'
 
 const TABS = [
   { key: 'applications', label: 'Applications' },
@@ -90,7 +91,7 @@ function App() {
         )}
 
         {tab === 'dashboard' && <DashboardView />}
-        {tab === 'upcoming' && <ComingSoon title="Bulletin Board" />}
+        {tab === 'upcoming' && <UpcomingView />}
       </main>
     </div>
   )
@@ -115,16 +116,5 @@ function CropGuide() {
   )
 }
 
-function ComingSoon({ title }: { title: string }) {
-  return (
-    <Panel title={title}>
-      <div className="empty">
-        <CropIcon stage="oa" size={96} />
-        <p className="empty__title">Still growing…</p>
-        <p>This view is coming soon.</p>
-      </div>
-    </Panel>
-  )
-}
 
 export default App

@@ -36,6 +36,7 @@ export const api = {
   getAllHistory: () => request<HistoryEntry[]>('/history'),
 
   listEvents: (applicationId: number) => request<AppEvent[]>(`/events?application_id=${applicationId}`),
+  listAllEvents: () => request<AppEvent[]>('/events'),
   createEvent: (data: EventInput) => request<AppEvent>('/events', send('POST', data)),
   updateEvent: (id: number, data: EventInput) => request<AppEvent>(`/events/${id}`, send('PATCH', data)),
   deleteEvent: (id: number) => request<void>(`/events/${id}`, { method: 'DELETE' }),
