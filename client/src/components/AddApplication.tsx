@@ -83,7 +83,7 @@ export function AddApplication({ onCreated }: { onCreated: (app: Application) =>
 
         {mode === 'link' ? (
           <>
-            <label htmlFor="autofill-url">Paste a job link to fill in the details</label>
+            <label htmlFor="autofill-url" className="sr-only">Job link</label>
             <div className="autofill__row">
               <input
                 id="autofill-url"
