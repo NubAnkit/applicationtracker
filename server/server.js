@@ -30,8 +30,16 @@ const EVENT_TYPES = ['oa', 'interview', 'deadline', 'other'];
 
 async function initSchema() {
   await db.batch([
+    `CREATE TABLE IF NOT EXISTS users (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      default_position TEXT,
+      default_account_email TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`,
     `CREATE TABLE IF NOT EXISTS applications (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER,
       company TEXT NOT NULL,
       position TEXT NOT NULL,
       location TEXT,
@@ -62,9 +70,11 @@ async function initSchema() {
     'CREATE INDEX IF NOT EXISTS idx_events_app ON events(application_id)',
     `CREATE TABLE IF NOT EXISTS practice_problems (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      user_id INTEGER,
+      name TEXT NOT NULL COLLATE NOCASE,
       topic TEXT,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE (user_id, name)
     )`,
     `CREATE TABLE IF NOT EXISTS practice_attempts (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -80,6 +90,59 @@ async function initSchema() {
     )`,
     'CREATE INDEX IF NOT EXISTS idx_attempts_problem ON practice_attempts(problem_id)',
   ], 'write');
+
+  await migrateToProfiles();
+
+  await db.batch([
+    'CREATE INDEX IF NOT EXISTS idx_apps_user ON applications(user_id)',
+    'CREATE INDEX IF NOT EXISTS idx_problems_user ON practice_problems(user_id)',
+  ], 'write');
+}
+
+// Data from before profiles existed belongs to the first profile.
+const LEGACY_OWNER = { name: 'Ankit', default_position: 'SWE' };
+
+const columnsOf = async (table) => (await db.execute(`PRAGMA table_info(${table})`)).rows.map((r) => r.name);
+
+// One-time upgrade of a single-user database: adds user_id to applications and rebuilds
+// practice_problems so names are unique per profile instead of globally.
+async function migrateToProfiles() {
+  const appsNeedOwner = !(await columnsOf('applications')).includes('user_id');
+  const problemsNeedOwner = !(await columnsOf('practice_problems')).includes('user_id');
+  if (!appsNeedOwner && !problemsNeedOwner) return;
+
+  const count = async (table) => Number((await db.execute(`SELECT COUNT(*) AS n FROM ${table}`)).rows[0].n);
+  let ownerId = null;
+  if ((appsNeedOwner && (await count('applications'))) || (problemsNeedOwner && (await count('practice_problems')))) {
+    await db.execute({
+      sql: 'INSERT INTO users (name, default_position) VALUES (?, ?) ON CONFLICT(name) DO NOTHING',
+      args: [LEGACY_OWNER.name, LEGACY_OWNER.default_position],
+    });
+    ownerId = Number((await db.execute({ sql: 'SELECT id FROM users WHERE name = ?', args: [LEGACY_OWNER.name] })).rows[0].id);
+  }
+
+  const statements = [];
+  if (appsNeedOwner) {
+    statements.push('ALTER TABLE applications ADD COLUMN user_id INTEGER');
+    statements.push({ sql: 'UPDATE applications SET user_id = ?', args: [ownerId] });
+  }
+  if (problemsNeedOwner) {
+    statements.push(
+      `CREATE TABLE practice_problems_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER,
+        name TEXT NOT NULL COLLATE NOCASE,
+        topic TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE (user_id, name)
+      )`,
+      { sql: 'INSERT INTO practice_problems_new (id, user_id, name, topic, created_at) SELECT id, ?, name, topic, created_at FROM practice_problems', args: [ownerId] },
+      'DROP TABLE practice_problems',
+      'ALTER TABLE practice_problems_new RENAME TO practice_problems',
+    );
+  }
+  await db.batch(statements, 'write');
+  console.log(`Migrated to profiles${ownerId ? `; existing data now belongs to ${LEGACY_OWNER.name}` : ''}.`);
 }
 
 // ---------- Helpers ----------
@@ -99,6 +162,11 @@ function pickFields(body, fields) {
   if (data.done !== undefined) data.done = data.done ? 1 : 0;
   return { data };
 }
+
+// Ownership filters: events and history belong to the user through their application,
+// attempts through their problem.
+const OWNED_APPS = 'SELECT id FROM applications WHERE user_id = ?';
+const OWNED_PROBLEMS = 'SELECT id FROM practice_problems WHERE user_id = ?';
 
 // Applications with their next open event, for the table's "Next Deadline" column.
 const APPLICATION_SELECT = `
@@ -543,6 +611,38 @@ function setSessionCookie(res, value, maxAgeMs) {
   res.cookie(SESSION_COOKIE, value, { httpOnly: true, secure: IS_PRODUCTION, sameSite: 'lax', maxAge: maxAgeMs, path: '/' });
 }
 
+// ---------- Profiles ----------
+// After the shared gate password, each person picks their profile (no per-person password).
+// The choice lives in a signed cookie; all data is scoped to that profile.
+
+const PROFILE_COOKIE = 'profile';
+const PROFILE_DAYS = 365;
+
+const signProfile = (id) => `${id}.${sign(`profile:${id}`)}`;
+
+async function currentProfile(req) {
+  const [id, signature] = (readCookie(req, PROFILE_COOKIE) ?? '').split('.');
+  if (!id || !signature || !safeEqual(signature, sign(`profile:${id}`))) return null;
+  const { rows } = await db.execute({ sql: 'SELECT * FROM users WHERE id = ?', args: [Number(id)] });
+  return rows[0] ?? null;
+}
+
+function setProfileCookie(res, value, maxAgeMs) {
+  res.cookie(PROFILE_COOKIE, value, { httpOnly: true, secure: IS_PRODUCTION, sameSite: 'lax', maxAge: maxAgeMs, path: '/' });
+}
+
+const publicProfile = (u) => ({
+  id: u.id,
+  name: u.name,
+  default_position: u.default_position,
+  default_account_email: u.default_account_email,
+});
+
+function cleanProfileName(name) {
+  const trimmed = typeof name === 'string' ? name.trim().replace(/\s+/g, ' ') : '';
+  return trimmed.length >= 1 && trimmed.length <= 30 ? trimmed : null;
+}
+
 // Slows password guessing: 10 failed attempts per IP per 15 minutes.
 const failedLogins = new Map();
 const LOGIN_WINDOW_MS = 15 * 60_000;
@@ -568,7 +668,11 @@ app.use(express.json({ limit: '200kb' }));
 
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 
-app.get('/api/session', (req, res) => res.json({ authenticated: isLoggedIn(req), authEnabled }));
+app.get('/api/session', async (req, res) => {
+  const authenticated = isLoggedIn(req);
+  const profile = authenticated ? await currentProfile(req) : null;
+  res.json({ authenticated, authEnabled, profile: profile && publicProfile(profile) });
+});
 
 app.post('/api/login', (req, res) => {
   if (!authEnabled) return res.json({ authenticated: true });
@@ -585,16 +689,84 @@ app.post('/api/login', (req, res) => {
 
 app.post('/api/logout', (req, res) => {
   setSessionCookie(res, '', 0);
+  setProfileCookie(res, '', 0);
   res.json({ authenticated: false });
 });
 
 // Everything below requires a login.
 app.use('/api', (req, res, next) => (isLoggedIn(req) ? next() : res.status(401).json({ error: 'Please log in.' })));
 
+// Profiles
+
+app.get('/api/profiles', async (req, res) => {
+  const { rows } = await db.execute('SELECT id, name FROM users ORDER BY created_at, id');
+  res.json(rows);
+});
+
+app.post('/api/profiles', async (req, res) => {
+  const name = cleanProfileName(req.body?.name);
+  if (!name) return res.status(400).json({ error: 'Enter a name (up to 30 characters).' });
+  const result = await db.execute({ sql: 'INSERT INTO users (name) VALUES (?) ON CONFLICT(name) DO NOTHING RETURNING *', args: [name] });
+  if (result.rows.length === 0) return res.status(409).json({ error: `There's already a profile called ${name}.` });
+  setProfileCookie(res, signProfile(result.rows[0].id), PROFILE_DAYS * 86_400_000);
+  res.status(201).json(publicProfile(result.rows[0]));
+});
+
+app.post('/api/profile', async (req, res) => {
+  const { rows } = await db.execute({ sql: 'SELECT * FROM users WHERE id = ?', args: [Number(req.body?.id)] });
+  if (rows.length === 0) return res.status(404).json({ error: 'Profile not found' });
+  setProfileCookie(res, signProfile(rows[0].id), PROFILE_DAYS * 86_400_000);
+  res.json(publicProfile(rows[0]));
+});
+
+app.delete('/api/profile', (req, res) => {
+  setProfileCookie(res, '', 0);
+  res.status(204).end();
+});
+
+// Everything below needs a picked profile, available as req.user.
+app.use('/api', async (req, res, next) => {
+  const user = await currentProfile(req);
+  if (!user) return res.status(403).json({ error: 'Pick a profile.', code: 'profile_required' });
+  req.user = user;
+  next();
+});
+
+app.get('/api/me', (req, res) => res.json(publicProfile(req.user)));
+
+app.patch('/api/me', async (req, res) => {
+  const updates = {};
+  if (req.body?.name !== undefined) {
+    updates.name = cleanProfileName(req.body.name);
+    if (!updates.name) return res.status(400).json({ error: 'Enter a name (up to 30 characters).' });
+  }
+  for (const f of ['default_position', 'default_account_email']) {
+    if (req.body?.[f] === undefined) continue;
+    const v = typeof req.body[f] === 'string' ? req.body[f].trim() : '';
+    if (v.length > 120) return res.status(400).json({ error: `${f} is too long` });
+    updates[f] = v || null;
+  }
+  if (Object.keys(updates).length === 0) return res.status(400).json({ error: 'No fields to update' });
+  const cols = Object.keys(updates);
+  try {
+    const { rows } = await db.execute({
+      sql: `UPDATE users SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ? RETURNING *`,
+      args: [...Object.values(updates), req.user.id],
+    });
+    res.json(publicProfile(rows[0]));
+  } catch (err) {
+    if (/UNIQUE/i.test(err.message)) return res.status(409).json({ error: `There's already a profile called ${updates.name}.` });
+    throw err;
+  }
+});
+
 // Applications
 
 app.get('/api/applications', async (req, res) => {
-  const { rows } = await db.execute(`${APPLICATION_SELECT} ORDER BY a.created_at DESC, a.id DESC`);
+  const { rows } = await db.execute({
+    sql: `${APPLICATION_SELECT} WHERE a.user_id = ? ORDER BY a.created_at DESC, a.id DESC`,
+    args: [req.user.id],
+  });
   res.json(rows);
 });
 
@@ -603,6 +775,7 @@ app.post('/api/applications', async (req, res) => {
   if (error) return res.status(400).json({ error });
   if (!data.company || !data.position) return res.status(400).json({ error: 'company and position are required' });
   data.status ??= 'applied';
+  data.user_id = req.user.id;
 
   const cols = Object.keys(data);
   const tx = await db.transaction('write');
@@ -630,7 +803,7 @@ app.patch('/api/applications/:id', async (req, res) => {
   const id = Number(req.params.id);
   const tx = await db.transaction('write');
   try {
-    const { rows: existing } = await tx.execute({ sql: 'SELECT status FROM applications WHERE id = ?', args: [id] });
+    const { rows: existing } = await tx.execute({ sql: 'SELECT status FROM applications WHERE id = ? AND user_id = ?', args: [id, req.user.id] });
     if (existing.length === 0) return res.status(404).json({ error: 'Not found' });
 
     const cols = Object.keys(data);
@@ -652,6 +825,8 @@ app.patch('/api/applications/:id', async (req, res) => {
 app.delete('/api/applications/:id', async (req, res) => {
   // Child rows are deleted explicitly; foreign-key pragmas don't persist across libsql connections.
   const id = Number(req.params.id);
+  const { rows: owned } = await db.execute({ sql: 'SELECT 1 FROM applications WHERE id = ? AND user_id = ?', args: [id, req.user.id] });
+  if (owned.length === 0) return res.status(404).json({ error: 'Not found' });
   const [result] = await db.batch([
     { sql: 'DELETE FROM applications WHERE id = ?', args: [id] },
     { sql: 'DELETE FROM status_history WHERE application_id = ?', args: [id] },
@@ -663,15 +838,18 @@ app.delete('/api/applications/:id', async (req, res) => {
 
 app.get('/api/applications/:id/history', async (req, res) => {
   const { rows } = await db.execute({
-    sql: 'SELECT * FROM status_history WHERE application_id = ? ORDER BY changed_at, id',
-    args: [Number(req.params.id)],
+    sql: `SELECT * FROM status_history WHERE application_id = ? AND application_id IN (${OWNED_APPS}) ORDER BY changed_at, id`,
+    args: [Number(req.params.id), req.user.id],
   });
   res.json(rows);
 });
 
 // Every status change, for the dashboard.
 app.get('/api/history', async (req, res) => {
-  const { rows } = await db.execute('SELECT * FROM status_history ORDER BY changed_at, id');
+  const { rows } = await db.execute({
+    sql: `SELECT * FROM status_history WHERE application_id IN (${OWNED_APPS}) ORDER BY changed_at, id`,
+    args: [req.user.id],
+  });
   res.json(rows);
 });
 
@@ -679,8 +857,11 @@ app.get('/api/history', async (req, res) => {
 
 app.get('/api/events', async (req, res) => {
   const { rows } = req.query.application_id
-    ? await db.execute({ sql: 'SELECT * FROM events WHERE application_id = ? ORDER BY due_at', args: [Number(req.query.application_id)] })
-    : await db.execute('SELECT * FROM events ORDER BY due_at');
+    ? await db.execute({
+        sql: `SELECT * FROM events WHERE application_id = ? AND application_id IN (${OWNED_APPS}) ORDER BY due_at`,
+        args: [Number(req.query.application_id), req.user.id],
+      })
+    : await db.execute({ sql: `SELECT * FROM events WHERE application_id IN (${OWNED_APPS}) ORDER BY due_at`, args: [req.user.id] });
   res.json(rows);
 });
 
@@ -688,7 +869,7 @@ app.post('/api/events', async (req, res) => {
   const { data, error } = pickFields(req.body, EVENT_FIELDS);
   if (error) return res.status(400).json({ error });
   if (!data.application_id || !data.title) return res.status(400).json({ error: 'application_id and title are required' });
-  const { rows: parent } = await db.execute({ sql: 'SELECT 1 FROM applications WHERE id = ?', args: [data.application_id] });
+  const { rows: parent } = await db.execute({ sql: 'SELECT 1 FROM applications WHERE id = ? AND user_id = ?', args: [data.application_id, req.user.id] });
   if (parent.length === 0) return res.status(400).json({ error: 'Application not found' });
 
   const cols = Object.keys(data);
@@ -707,27 +888,28 @@ app.patch('/api/events/:id', async (req, res) => {
 
   const cols = Object.keys(data);
   const result = await db.execute({
-    sql: `UPDATE events SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ? RETURNING *`,
-    args: [...Object.values(data), Number(req.params.id)],
+    sql: `UPDATE events SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ? AND application_id IN (${OWNED_APPS}) RETURNING *`,
+    args: [...Object.values(data), Number(req.params.id), req.user.id],
   });
   if (result.rows.length === 0) return res.status(404).json({ error: 'Not found' });
   res.json(result.rows[0]);
 });
 
 app.delete('/api/events/:id', async (req, res) => {
-  const result = await db.execute({ sql: 'DELETE FROM events WHERE id = ?', args: [Number(req.params.id)] });
+  const result = await db.execute({
+    sql: `DELETE FROM events WHERE id = ? AND application_id IN (${OWNED_APPS})`,
+    args: [Number(req.params.id), req.user.id],
+  });
   if (result.rowsAffected === 0) return res.status(404).json({ error: 'Not found' });
   res.status(204).end();
 });
-
-// Autofill
 
 // Practice
 
 app.get('/api/practice', async (req, res) => {
   const [problems, attempts] = await db.batch([
-    'SELECT * FROM practice_problems ORDER BY name',
-    'SELECT * FROM practice_attempts ORDER BY attempted_on, id',
+    { sql: 'SELECT * FROM practice_problems WHERE user_id = ? ORDER BY name', args: [req.user.id] },
+    { sql: `SELECT * FROM practice_attempts WHERE problem_id IN (${OWNED_PROBLEMS}) ORDER BY attempted_on, id`, args: [req.user.id] },
   ], 'read');
   res.json({ problems: problems.rows, attempts: attempts.rows });
 });
@@ -746,11 +928,14 @@ app.post('/api/practice/import', async (req, res) => {
     for (const r of rows) {
       const topic = topicOf(r.actual);
       await tx.execute({
-        sql: `INSERT INTO practice_problems (name, topic) VALUES (?, ?)
-              ON CONFLICT(name) DO UPDATE SET topic = COALESCE(excluded.topic, topic)`,
-        args: [r.name, topic],
+        sql: `INSERT INTO practice_problems (user_id, name, topic) VALUES (?, ?, ?)
+              ON CONFLICT(user_id, name) DO UPDATE SET topic = COALESCE(excluded.topic, topic)`,
+        args: [req.user.id, r.name, topic],
       });
-      const { rows: [problem] } = await tx.execute({ sql: 'SELECT id FROM practice_problems WHERE name = ?', args: [r.name] });
+      const { rows: [problem] } = await tx.execute({
+        sql: 'SELECT id FROM practice_problems WHERE user_id = ? AND name = ?',
+        args: [req.user.id, r.name],
+      });
       // The same line pasted twice is skipped, so pasting the whole log again is safe.
       const { rows: dupes } = await tx.execute({
         sql: 'SELECT 1 FROM practice_attempts WHERE problem_id = ? AND attempted_on = ? AND result = ? AND COALESCE(hints, -1) = COALESCE(?, -1)',
@@ -785,8 +970,8 @@ app.patch('/api/practice/attempts/:id', async (req, res) => {
   if (Object.keys(updates).length === 0) return res.status(400).json({ error: 'No fields to update' });
   const cols = Object.keys(updates);
   const result = await db.execute({
-    sql: `UPDATE practice_attempts SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ? RETURNING *`,
-    args: [...Object.values(updates), Number(req.params.id)],
+    sql: `UPDATE practice_attempts SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ? AND problem_id IN (${OWNED_PROBLEMS}) RETURNING *`,
+    args: [...Object.values(updates), Number(req.params.id), req.user.id],
   });
   if (result.rows.length === 0) return res.status(404).json({ error: 'Not found' });
   res.json(result.rows[0]);
@@ -794,7 +979,10 @@ app.patch('/api/practice/attempts/:id', async (req, res) => {
 
 app.delete('/api/practice/attempts/:id', async (req, res) => {
   const id = Number(req.params.id);
-  const { rows } = await db.execute({ sql: 'SELECT problem_id FROM practice_attempts WHERE id = ?', args: [id] });
+  const { rows } = await db.execute({
+    sql: `SELECT problem_id FROM practice_attempts WHERE id = ? AND problem_id IN (${OWNED_PROBLEMS})`,
+    args: [id, req.user.id],
+  });
   if (rows.length === 0) return res.status(404).json({ error: 'Not found' });
   // A problem with no attempts left is removed too.
   await db.batch([

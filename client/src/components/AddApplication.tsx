@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api } from '../api'
 import { formatDay, todayISO } from '../format'
+import { useProfile } from '../profileContext'
 import type { Application, ApplicationInput } from '../types'
 import { ApplicationForm } from './ApplicationForm'
 
@@ -13,13 +14,6 @@ const SOURCE_LABELS = {
 
 const FIELD_LABELS: Record<string, string> = { company: 'company', position: 'position', location: 'location', work_mode: 'work mode' }
 
-// Prefilled on every new application; autofill replaces the position when it finds one.
-const NEW_APPLICATION_DEFAULTS: ApplicationInput = {
-  status: 'applied',
-  position: 'SWE',
-  account_email: 'you@example.com',
-}
-
 type Mode = 'link' | 'text'
 
 // Add form with autofill on top: paste a link (free first), or paste a job description (Claude).
@@ -30,7 +24,14 @@ export function AddApplication({ onCreated }: { onCreated: (app: Application) =>
   const [text, setText] = useState('')
   const [filling, setFilling] = useState(false)
   const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
-  const [initial, setInitial] = useState<ApplicationInput>({ ...NEW_APPLICATION_DEFAULTS, applied_date: todayISO() })
+  // Prefilled from this profile's settings; autofill replaces the position when it finds one.
+  const profile = useProfile()
+  const [initial, setInitial] = useState<ApplicationInput>({
+    status: 'applied',
+    applied_date: todayISO(),
+    position: profile?.default_position ?? undefined,
+    account_email: profile?.default_account_email ?? undefined,
+  })
   const [formKey, setFormKey] = useState(0)
   const [deadline, setDeadline] = useState<string | null>(null)
   const [addDeadline, setAddDeadline] = useState(true)

@@ -7,9 +7,11 @@ import type {
   HistoryEntry,
   PracticeAttempt,
   PracticeProblem,
+  Profile,
 } from './types'
 
 export const AUTH_REQUIRED_EVENT = 'auth-required'
+export const PROFILE_REQUIRED_EVENT = 'profile-required'
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`/api${path}`, {
@@ -20,6 +22,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     // Session missing or expired: tell the app to show the login screen.
     if (res.status === 401 && path !== '/login') window.dispatchEvent(new Event(AUTH_REQUIRED_EVENT))
     const body = await res.json().catch(() => null)
+    // No profile picked (e.g. the cookie expired): show the profile picker.
+    if (res.status === 403 && body?.code === 'profile_required') window.dispatchEvent(new Event(PROFILE_REQUIRED_EVENT))
     throw new Error(body?.error ?? `Request failed (${res.status})`)
   }
   return res.status === 204 ? (undefined as T) : res.json()
@@ -30,12 +34,20 @@ const send = (method: string, body: unknown): RequestInit => ({ method, body: JS
 interface Session {
   authenticated: boolean
   authEnabled?: boolean
+  profile?: Profile | null
 }
 
 export const api = {
   session: () => request<Session>('/session'),
   login: (password: string) => request<Session>('/login', send('POST', { password })),
   logout: () => request<Session>('/logout', { method: 'POST' }),
+
+  listProfiles: () => request<Pick<Profile, 'id' | 'name'>[]>('/profiles'),
+  createProfile: (name: string) => request<Profile>('/profiles', send('POST', { name })),
+  selectProfile: (id: number) => request<Profile>('/profile', send('POST', { id })),
+  clearProfile: () => request<void>('/profile', { method: 'DELETE' }),
+  me: () => request<Profile>('/me'),
+  updateMe: (data: Partial<Pick<Profile, 'name' | 'default_position' | 'default_account_email'>>) => request<Profile>('/me', send('PATCH', data)),
 
   listApplications: () => request<Application[]>('/applications'),
   createApplication: (data: ApplicationInput) => request<Application>('/applications', send('POST', data)),
