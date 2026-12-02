@@ -60,12 +60,12 @@ export function ContactForm({ initial, applications, onSubmit, submitLabel, extr
     <form className="form" onSubmit={handleSubmit}>
       <div className="form__grid">
         <div className="field">
-          <label htmlFor="c-name">Name *</label>
-          <input id="c-name" className="input" required value={v.name} onChange={set('name')} />
+          <label htmlFor="c-company">Company *</label>
+          <input id="c-company" className="input" required data-autofocus={!v.company || undefined} value={v.company} onChange={set('company')} />
         </div>
         <div className="field">
-          <label htmlFor="c-company">Company</label>
-          <input id="c-company" className="input" value={v.company} onChange={set('company')} />
+          <label htmlFor="c-name">Name *</label>
+          <input id="c-name" className="input" required data-autofocus={(!!v.company && !v.name) || undefined} value={v.name} onChange={set('name')} />
         </div>
         <div className="field">
           <label htmlFor="c-role">Role</label>

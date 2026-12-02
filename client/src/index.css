@@ -466,6 +466,68 @@ main {
   margin-top: 20px;
 }
 
+/* Company rows group the people at each company */
+.company-row {
+  cursor: pointer;
+}
+
+.company-row td {
+  padding: 12px 10px;
+}
+
+.company-group--open .company-row td {
+  background: rgb(255 250 240 / 0.6);
+}
+
+.company-row__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.company-row__toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--wood);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.company-row__toggle:hover {
+  color: var(--ink);
+  background: var(--parchment-dark);
+}
+
+.company-row__toggle:disabled {
+  cursor: default;
+  background: transparent;
+}
+
+.company-row__name {
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+
+.company-row__count,
+.company-row__meta {
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
+.company-row__add {
+  margin-left: auto;
+}
+
+.person-row td:first-child {
+  padding-left: 48px;
+}
+
 /* ---------- Empty state ---------- */
 
 .empty {
@@ -1790,6 +1852,25 @@ textarea.input {
     position: absolute;
     top: 12px;
     right: 14px;
+  }
+}
+
+@media (max-width: 760px) {
+  .contacts-table .company-group {
+    margin-bottom: 20px;
+  }
+
+  .contacts-table .person-row {
+    margin-left: 16px;
+  }
+
+  .contacts-table .person-row td:first-child {
+    padding-left: 0;
+  }
+
+  .company-row td {
+    padding: 0;
+    background: transparent !important;
   }
 }
 
