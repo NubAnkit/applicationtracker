@@ -30,6 +30,14 @@
   --chart-grid: #ecdfbf;
   --chart-axis: #c9b07a;
 
+  /* Type scale. The pixel font is only used at --text-md and up, where it stays crisp. */
+  --text-xs: 0.8rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 2rem;
+
   --font-pixel: 'Pixelify Sans', ui-monospace, monospace;
   --font-body: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
@@ -55,7 +63,7 @@ body {
   margin: 0;
   min-height: 100vh;
   font-family: var(--font-body);
-  font-size: 16px;
+  font-size: var(--text-md);
   line-height: 1.5;
   font-variant-ligatures: none; /* the pixel font joins "fi" into a glyph that reads like "A" */
   color: var(--ink);
@@ -66,12 +74,16 @@ body {
   image-rendering: pixelated;
 }
 
-h1,
-h2,
-h3,
-th,
-button {
+/* The pixel font is for display text only: title, panel plaques, tabs, empty states. */
+.sign h1,
+.plaque,
+.tab,
+.empty__title {
   font-family: var(--font-pixel);
+}
+
+button {
+  font-family: inherit;
 }
 
 a {
@@ -145,7 +157,7 @@ main {
 }
 
 .tab {
-  font-size: 1.05rem;
+  font-size: var(--text-md);
   padding: 6px 16px;
   border: 0;
   cursor: pointer;
@@ -183,7 +195,7 @@ main {
   min-width: 20px;
   margin-left: 8px;
   padding: 0 5px;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   line-height: 18px;
   text-align: center;
   color: #fff;
@@ -193,17 +205,29 @@ main {
 
 /* ---------- Account bar ---------- */
 
+.app {
+  position: relative;
+}
+
 .account-bar {
   display: flex;
-  flex-wrap: wrap;
   justify-content: center;
-  gap: 8px 10px;
-  margin: -20px 0 20px;
+  gap: 8px;
+  margin: -16px 0 20px;
+}
+
+@media (min-width: 900px) {
+  .account-bar {
+    position: absolute;
+    top: 20px;
+    right: 16px;
+    margin: 0;
+  }
 }
 
 .settings__hint {
   margin: 14px 0 0;
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
 }
 
 /* ---------- Login ---------- */
@@ -272,7 +296,7 @@ main {
 .plaque {
   margin: 0;
   padding: 2px 14px;
-  font-size: 1.15rem;
+  font-size: var(--text-lg);
   font-weight: 600;
   color: var(--parchment);
   background: var(--wood);
@@ -303,7 +327,7 @@ main {
   gap: 6px;
   margin: var(--px);
   padding: 6px 14px 8px;
-  font-size: 1rem;
+  font-size: var(--text-md);
   font-weight: 600;
   line-height: 1.2;
   color: var(--btn-ink);
@@ -362,8 +386,7 @@ main {
 }
 
 .field > label {
-  font-family: var(--font-pixel);
-  font-size: 0.95rem;
+  font-size: var(--text-md);
   color: var(--ink-soft);
 }
 
@@ -399,8 +422,7 @@ main {
   gap: 6px;
   margin: 2px;
   padding: 1px 10px 1px 4px;
-  font-family: var(--font-pixel);
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
   white-space: nowrap;
   color: var(--chip-ink);
   background: var(--chip-bg);
@@ -436,8 +458,7 @@ main {
 
 .empty__title {
   margin-top: 8px !important;
-  font-family: var(--font-pixel);
-  font-size: 1.3rem;
+  font-size: var(--text-xl);
   color: var(--ink);
 }
 
@@ -472,7 +493,7 @@ main {
 }
 
 .legend__crop {
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   color: var(--ink-soft);
 }
 
@@ -512,7 +533,7 @@ main {
 .btn--small {
   min-width: 28px;
   padding: 2px 6px 4px;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
 }
 
 .link-button {
@@ -535,7 +556,7 @@ main {
   display: inline-block;
   margin-left: 6px;
   padding: 0 6px;
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   color: var(--ink-soft);
   background: var(--parchment-dark);
   vertical-align: 1px;
@@ -549,7 +570,6 @@ main {
 }
 
 .field-summary strong {
-  font-family: var(--font-pixel);
   color: var(--ink);
 }
 
@@ -603,7 +623,7 @@ main {
   align-items: center;
   gap: 6px;
   padding: 4px 5px;
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
   line-height: 1.2;
   color: var(--wood-light);
   background: transparent;
@@ -642,7 +662,7 @@ main {
 .filter__count {
   min-width: 18px;
   padding: 0 4px;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   line-height: 18px;
   text-align: center;
   color: var(--parchment);
@@ -658,7 +678,7 @@ main {
   min-width: 210px;
   padding: 10px;
   font-family: var(--font-body);
-  font-size: 0.95rem;
+  font-size: var(--text-md);
   font-weight: 400;
   color: var(--ink);
   text-align: left;
@@ -709,7 +729,7 @@ main {
   justify-self: end;
   margin-top: 6px;
   padding: 2px 4px;
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
   color: var(--leaf-dark);
   background: none;
   border: 0;
@@ -736,7 +756,7 @@ main {
   gap: 4px;
   margin: 2px;
   padding: 1px 8px;
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
   color: var(--ink);
   background: var(--gold);
   border: 0;
@@ -767,14 +787,13 @@ main {
   padding: 14px;
   background: var(--paper);
   box-shadow:
-    0 -2px 0 0 var(--leaf),
-    0 2px 0 0 var(--leaf),
-    -2px 0 0 0 var(--leaf),
-    2px 0 0 0 var(--leaf);
+    0 -2px 0 0 var(--parchment-dark),
+    0 2px 0 0 var(--parchment-dark),
+    -2px 0 0 0 var(--parchment-dark),
+    2px 0 0 0 var(--parchment-dark);
 }
 
 .autofill > label {
-  font-family: var(--font-pixel);
   color: var(--leaf-dark);
 }
 
@@ -796,7 +815,7 @@ main {
 
 .autofill__mode {
   padding: 4px 12px;
-  font-size: 0.95rem;
+  font-size: var(--text-md);
   color: var(--ink-soft);
   background: transparent;
   border: 0;
@@ -845,11 +864,11 @@ main {
 
 .crops th {
   padding: 0 10px 8px;
-  font-size: 0.95rem;
+  font-size: var(--text-md);
   font-weight: 400;
   color: var(--ink-soft);
   text-align: left;
-  border-bottom: var(--px) solid var(--wood);
+  border-bottom: 2px solid var(--parchment-dark);
 }
 
 .th-sort {
@@ -874,7 +893,7 @@ main {
 .crops td {
   padding: 10px;
   vertical-align: middle;
-  border-bottom: 2px dashed var(--parchment-dark);
+  border-bottom: 1px solid var(--parchment-dark);
 }
 
 .crops tbody tr {
@@ -1001,8 +1020,7 @@ textarea.input {
 
 .detail__position {
   margin: 0 0 6px;
-  font-family: var(--font-pixel);
-  font-size: 1.25rem;
+  font-size: var(--text-xl);
 }
 
 .detail__meta {
@@ -1015,12 +1033,12 @@ textarea.input {
 .detail__section {
   margin-top: 24px;
   padding-top: 16px;
-  border-top: 2px dashed var(--parchment-dark);
+  border-top: 1px solid var(--parchment-dark);
 }
 
 .detail__section h3 {
   margin: 0 0 12px;
-  font-size: 1.05rem;
+  font-size: var(--text-md);
 }
 
 .timeline {
@@ -1039,7 +1057,6 @@ textarea.input {
 }
 
 .timeline__label {
-  font-family: var(--font-pixel);
 }
 
 .events {
@@ -1066,8 +1083,7 @@ textarea.input {
 }
 
 .events__type {
-  font-family: var(--font-pixel);
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   color: var(--ink-soft);
 }
 
@@ -1125,7 +1141,7 @@ textarea.input {
 
 .range-filter__option {
   padding: 4px 12px;
-  font-size: 0.95rem;
+  font-size: var(--text-md);
   color: var(--ink-soft);
   background: var(--paper);
   border: 0;
@@ -1171,21 +1187,20 @@ textarea.input {
 }
 
 .stat__label {
-  font-family: var(--font-pixel);
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
   color: var(--ink-soft);
 }
 
 /* Same sans as body text, proportional figures */
 .stat__value {
-  font-size: 1.9rem;
+  font-size: var(--text-2xl);
   font-weight: 700;
   line-height: 1.15;
   color: var(--ink);
 }
 
 .stat__detail {
-  font-size: 0.82rem;
+  font-size: var(--text-xs);
   color: var(--ink-soft);
 }
 
@@ -1197,7 +1212,7 @@ textarea.input {
 
 .chart-subtitle {
   margin: 0 0 16px;
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
   color: var(--ink-soft);
 }
 
@@ -1224,8 +1239,7 @@ textarea.input {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-family: var(--font-pixel);
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
   white-space: nowrap;
 }
 
@@ -1317,7 +1331,7 @@ textarea.input {
   display: grid;
   gap: 1px;
   padding: 6px 10px;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   white-space: nowrap;
   color: var(--ink);
   background: var(--paper);
@@ -1340,7 +1354,7 @@ textarea.input {
 }
 
 .table-view summary {
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
   color: var(--leaf-dark);
   cursor: pointer;
 }
@@ -1349,7 +1363,7 @@ textarea.input {
   width: 100%;
   margin-top: 8px;
   border-collapse: collapse;
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1376,13 +1390,13 @@ textarea.input {
   align-items: center;
   gap: 8px;
   margin: 0 0 12px;
-  font-size: 1.05rem;
+  font-size: var(--text-md);
 }
 
 .board-group__count {
   min-width: 22px;
   padding: 0 6px;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   line-height: 20px;
   text-align: center;
   color: var(--parchment);
@@ -1466,8 +1480,7 @@ textarea.input {
 }
 
 .note__type {
-  font-family: var(--font-pixel);
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   color: var(--ink-soft);
 }
 
@@ -1489,7 +1502,7 @@ textarea.input {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
   cursor: pointer;
 }
 
@@ -1501,7 +1514,6 @@ textarea.input {
 
 .board-done summary {
   margin-bottom: 14px;
-  font-family: var(--font-pixel);
   color: var(--ink-soft);
   cursor: pointer;
 }
@@ -1539,7 +1551,7 @@ textarea.input {
 
 .practice-due h3 {
   margin: 0 0 12px;
-  font-size: 1.05rem;
+  font-size: var(--text-md);
 }
 
 .due-list {
@@ -1558,10 +1570,10 @@ textarea.input {
   padding: 10px 12px;
   background: var(--paper);
   box-shadow:
-    0 -2px 0 0 var(--gold-dark),
-    0 2px 0 0 var(--gold-dark),
-    -2px 0 0 0 var(--gold-dark),
-    2px 0 0 0 var(--gold-dark);
+    0 -2px 0 0 var(--parchment-dark),
+    0 2px 0 0 var(--parchment-dark),
+    -2px 0 0 0 var(--parchment-dark),
+    2px 0 0 0 var(--parchment-dark);
 }
 
 .due-list__main {
@@ -1570,9 +1582,13 @@ textarea.input {
 }
 
 .practice-name {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.practice-name .link-button {
+  line-height: 1.3;
 }
 
 .guess {
@@ -1595,17 +1611,16 @@ textarea.input {
 
 .topic-table th {
   padding: 0 8px 6px;
-  font-family: var(--font-pixel);
   font-weight: 400;
-  font-size: 0.95rem;
+  font-size: var(--text-md);
   color: var(--ink-soft);
   text-align: left;
-  border-bottom: var(--px) solid var(--wood);
+  border-bottom: 2px solid var(--parchment-dark);
 }
 
 .topic-table td {
   padding: 8px;
-  border-bottom: 2px dashed var(--parchment-dark);
+  border-bottom: 1px solid var(--parchment-dark);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1730,13 +1745,12 @@ textarea.input {
 
   .crops td[data-label]::before {
     content: attr(data-label) ': ';
-    font-family: var(--font-pixel);
-    font-size: 0.85rem;
+    font-size: var(--text-sm);
     color: var(--ink-soft);
   }
 
   .crops__company {
-    font-size: 1.1rem;
+    font-size: var(--text-lg);
   }
 
   .crops__position {
@@ -1786,3 +1800,80 @@ textarea.input {
     grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
   }
 }
+
+/* ---------- Consistent text styles ---------- */
+/* Kept last so they win over the per-component rules above. */
+
+.btn {
+  font-weight: 700;
+}
+
+.btn--small {
+  font-size: var(--text-sm);
+}
+
+/* Small labels and column headers: one style everywhere */
+.stat__label,
+.field > label,
+.crops th,
+.topic-table th,
+.table-view th,
+.note__type,
+.events__type {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.th-sort {
+  font-weight: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+}
+
+/* Section headings inside panels */
+.detail__section h3,
+.practice-due h3,
+.board-group h3 {
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+
+.chip {
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+.stat__value {
+  font-size: var(--text-2xl);
+  font-weight: 800;
+}
+
+.detail__position {
+  font-size: var(--text-xl);
+  font-weight: 800;
+}
+
+.funnel__label,
+.timeline__label,
+.board-done summary {
+  font-weight: 700;
+}
+
+.autofill > label,
+.import-form > label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.plaque {
+  font-size: var(--text-lg);
+}
+
+.tab {
+  font-size: var(--text-md);
+}
+

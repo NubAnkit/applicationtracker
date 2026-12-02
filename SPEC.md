@@ -141,7 +141,8 @@ Cozy farm-game inspired, **original** pixel-art styling — no copied game asset
 
 - Palette: warm wood browns, cream parchment, soft greens, golden accents.
 - Chunky pixel-bordered wooden panels drawn in CSS.
-- Pixel font (e.g. Pixelify Sans) for headings/buttons; a readable font for table data.
+- Typography: Pixelify Sans only for display text (site title, panel plaques, tabs, empty-state titles) at 16px and up, where it stays crisp. Everything else — body, buttons, labels, chips, tables — is Nunito, on a five-step scale (`--text-xs` … `--text-2xl`). Small labels and column headers share one style (xs, bold, uppercase, muted).
+- One neutral card border (parchment-dark) and 1px solid row dividers; color only where it carries meaning (status chips, overdue/today notes, active filters).
 - Crop-growth icons for stages.
 - Later: night theme (dark mode) with fireflies.
 
