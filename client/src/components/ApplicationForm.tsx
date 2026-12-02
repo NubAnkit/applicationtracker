@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { STAGES, type StageKey } from '../stages'
-import { WORK_MODES, type ApplicationInput, type WorkMode } from '../types'
+import type { ApplicationInput } from '../types'
 
 interface Props {
   initial: ApplicationInput
@@ -10,8 +10,7 @@ interface Props {
   extraActions?: ReactNode
 }
 
-type FormValues = Record<'company' | 'position' | 'location' | 'link' | 'applied_date' | 'account_email' | 'notes', string> & {
-  work_mode: WorkMode | ''
+type FormValues = Record<'company' | 'position' | 'location' | 'link' | 'applied_date' | 'notes', string> & {
   status: StageKey
 }
 
@@ -19,11 +18,9 @@ const toForm = (a: ApplicationInput): FormValues => ({
   company: a.company ?? '',
   position: a.position ?? '',
   location: a.location ?? '',
-  work_mode: a.work_mode ?? '',
   link: a.link ?? '',
   status: a.status ?? 'applied',
   applied_date: a.applied_date ?? '',
-  account_email: a.account_email ?? '',
   notes: a.notes ?? '',
 })
 
@@ -40,9 +37,14 @@ export function ApplicationForm({ initial, onSubmit, submitLabel, showStatus, ex
     setSaving(true)
     setError(null)
     try {
-      // Empty strings become null on the server.
-      const { status, work_mode, ...rest } = values
-      await onSubmit({ ...rest, work_mode: work_mode || null, ...(showStatus ? { status } : {}) })
+      // Empty strings become null on the server. Work mode isn't a form field, but one detected by
+      // autofill is still saved so the table's Remote/Hybrid tags and filter keep working.
+      const { status, ...rest } = values
+      await onSubmit({
+        ...rest,
+        ...(showStatus ? { status } : {}),
+        ...(initial.work_mode ? { work_mode: initial.work_mode } : {}),
+      })
     } catch (err) {
       setError((err as Error).message)
     } finally {
@@ -65,17 +67,6 @@ export function ApplicationForm({ initial, onSubmit, submitLabel, showStatus, ex
           <label htmlFor="f-location">Location</label>
           <input id="f-location" className="input" value={values.location} onChange={set('location')} />
         </div>
-        <div className="field">
-          <label htmlFor="f-mode">Work mode</label>
-          <select id="f-mode" className="input" value={values.work_mode} onChange={set('work_mode')}>
-            <option value="">—</option>
-            {WORK_MODES.map((m) => (
-              <option key={m.key} value={m.key}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-        </div>
         {showStatus && (
           <div className="field">
             <label htmlFor="f-status">Status</label>
@@ -95,10 +86,6 @@ export function ApplicationForm({ initial, onSubmit, submitLabel, showStatus, ex
         <div className="field field--wide">
           <label htmlFor="f-link">Job link</label>
           <input id="f-link" type="url" className="input" placeholder="https://" value={values.link} onChange={set('link')} />
-        </div>
-        <div className="field field--wide">
-          <label htmlFor="f-email">Account email used</label>
-          <input id="f-email" type="email" className="input" value={values.account_email} onChange={set('account_email')} />
         </div>
         <div className="field field--wide">
           <label htmlFor="f-notes">Notes</label>

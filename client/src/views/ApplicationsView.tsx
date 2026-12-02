@@ -30,6 +30,13 @@ const STATUS_SHORTCUTS = [
 ]
 const MODE_OPTIONS: FilterOption<WorkMode>[] = WORK_MODES
 
+// Remote/Hybrid/On-site tag, skipped when the location already says it (e.g. "Remote").
+function workModeTag(a: Application) {
+  const label = WORK_MODES.find((m) => m.key === a.work_mode)?.label
+  if (!label || a.location?.toLowerCase().includes(label.toLowerCase())) return null
+  return <span className="tag">{label}</span>
+}
+
 const STAGE_ORDER = Object.fromEntries(STAGES.map((s, i) => [s.key, i])) as Record<StageKey, number>
 
 // Compares by the sort key; empty values always sort last.
@@ -251,7 +258,7 @@ export function ApplicationsView() {
                   <td className="crops__position">{a.position}</td>
                   <td className="crops__location" data-label="Location">
                     {a.location ?? <span className="muted">—</span>}
-                    {a.work_mode && <span className="tag">{WORK_MODES.find((m) => m.key === a.work_mode)?.label}</span>}
+                    {workModeTag(a)}
                   </td>
                   <td className="crops__status">
                     <StatusSelect value={a.status} onChange={(s) => changeStatus(a.id, s).catch((e: Error) => setError(e.message))} />

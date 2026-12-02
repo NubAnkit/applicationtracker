@@ -30,7 +30,6 @@ export function AddApplication({ onCreated }: { onCreated: (app: Application) =>
     status: 'applied',
     applied_date: todayISO(),
     position: settings?.default_position ?? undefined,
-    account_email: settings?.default_account_email ?? undefined,
   })
   const [formKey, setFormKey] = useState(0)
   const [deadline, setDeadline] = useState<string | null>(null)

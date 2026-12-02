@@ -77,6 +77,7 @@ contacts       id, company (required for new contacts), name, role, link (URL or
                follow_up_on, application_id columns)
 ```
 
+- The application form has no work mode or account email fields. `work_mode` is still saved when autofill detects it (it drives the Remote/Hybrid tag and the Location filter); `account_email` is no longer shown or edited.
 - No passwords are stored. `account_email` records which login was used on a company portal.
 - Whenever an application's status changes (including creation), the server inserts a `status_history` row. The client never writes history directly.
 
@@ -134,7 +135,7 @@ A single shared password (`APP_PASSWORD`). `POST /api/login` sets a signed (HMAC
 
 Locally, leaving `APP_PASSWORD` unset disables the gate. In production (`NODE_ENV=production`, set by the Dockerfile) the server refuses to start without `APP_PASSWORD`, `SESSION_SECRET`, and `TURSO_DATABASE_URL`.
 
-**Settings:** `GET/PATCH /api/settings` holds the default position and account email prefilled on new applications (one row). Per-person profiles existed briefly and were removed; a startup migration converts a profiles-format database back (keeps the first profile's settings, drops `users` and `user_id`, restores globally unique practice problem names).
+**Settings:** `GET/PATCH /api/settings` holds the default position prefilled on new applications (one row; a `default_account_email` column remains but is no longer used). Per-person profiles existed briefly and were removed; a startup migration converts a profiles-format database back (keeps the first profile's settings, drops `users` and `user_id`, restores globally unique practice problem names).
 
 ## Views (in build priority)
 
@@ -167,7 +168,7 @@ Cozy farm-game inspired, **original** pixel-art styling — no copied game asset
 6. ✅ Dashboard.
 7. ✅ Upcoming.
 8. ✅ Practice Plot (NeetCode tracking with coach-log import).
-9. ✅ Settings (default position and account email), stored server-side.
+9. ✅ Settings (default position), stored server-side.
 10. ✅ People: contacts reached out to, grouped by company.
 
 Note: Render's free tier sleeps after ~15 min idle; first load afterwards takes ~30–60s.
