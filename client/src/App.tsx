@@ -11,6 +11,7 @@ import { SettingsContext } from './settingsContext'
 import { STAGES } from './stages'
 import type { Settings } from './types'
 import { ApplicationsView } from './views/ApplicationsView'
+import { ContactsView } from './views/ContactsView'
 import { DashboardView } from './views/DashboardView'
 import { PracticeView } from './views/PracticeView'
 import { UpcomingView } from './views/UpcomingView'
@@ -19,6 +20,7 @@ const TABS = [
   { key: 'applications', label: 'Applications' },
   { key: 'dashboard', label: 'Dashboard' },
   { key: 'upcoming', label: 'Upcoming' },
+  { key: 'people', label: 'People' },
   { key: 'practice', label: 'Practice' },
 ] as const
 
@@ -127,6 +129,7 @@ function App() {
 
           {tab === 'dashboard' && <DashboardView />}
           {tab === 'upcoming' && <UpcomingView />}
+          {tab === 'people' && <ContactsView />}
           {tab === 'practice' && <PracticeView />}
         </main>
 

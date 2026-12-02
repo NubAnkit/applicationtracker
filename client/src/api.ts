@@ -3,6 +3,8 @@ import type {
   Application,
   ApplicationInput,
   AutofillResult,
+  Contact,
+  ContactInput,
   EventInput,
   HistoryEntry,
   PracticeAttempt,
@@ -53,6 +55,11 @@ export const api = {
   createEvent: (data: EventInput) => request<AppEvent>('/events', send('POST', data)),
   updateEvent: (id: number, data: EventInput) => request<AppEvent>(`/events/${id}`, send('PATCH', data)),
   deleteEvent: (id: number) => request<void>(`/events/${id}`, { method: 'DELETE' }),
+
+  listContacts: () => request<Contact[]>('/contacts'),
+  createContact: (data: ContactInput) => request<Contact>('/contacts', send('POST', data)),
+  updateContact: (id: number, data: ContactInput) => request<Contact>(`/contacts/${id}`, send('PATCH', data)),
+  deleteContact: (id: number) => request<void>(`/contacts/${id}`, { method: 'DELETE' }),
 
   listPractice: () => request<{ problems: PracticeProblem[]; attempts: PracticeAttempt[] }>('/practice'),
   importPractice: (text: string) => request<{ added: number; skipped: number; errors: string[] }>('/practice/import', send('POST', { text })),

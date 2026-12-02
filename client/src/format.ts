@@ -26,6 +26,13 @@ export const formatDay = (day: string | null) => (day ? formatDate(parseDay(day)
 export const formatTimestamp = (ts: string) => formatDate(parseTimestamp(ts))
 
 // Whole days from today until `day` (negative if past).
+// A YYYY-MM-DD day shifted by n days.
+export function addDays(day: string, n: number): string {
+  const [y, m, d] = day.split('-').map(Number)
+  const date = new Date(y, m - 1, d + n)
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
 export function daysUntil(day: string): number {
   return Math.round((parseDay(day).getTime() - parseDay(todayISO()).getTime()) / DAY_MS)
 }

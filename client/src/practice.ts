@@ -1,6 +1,6 @@
 // NeetCode practice: redo schedule, mastery, and pattern-recognition stats.
 
-import { daysUntil, formatDay } from './format'
+import { addDays, daysUntil, formatDay } from './format'
 import type { StageKey } from './stages'
 import type { PracticeAttempt, PracticeProblem, PracticeResult } from './types'
 
@@ -26,12 +26,6 @@ const MASTERY: { stage: StageKey; label: string }[] = [
 
 export const resultLabel = (a: Pick<PracticeAttempt, 'result' | 'hints'>) =>
   a.result === 'alone' ? 'Alone' : a.result === 'solution' ? 'Needed solution' : `Hints${a.hints ? ` (${a.hints})` : ''}`
-
-export function addDays(day: string, n: number): string {
-  const [y, m, d] = day.split('-').map(Number)
-  const date = new Date(y, m - 1, d + n)
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-}
 
 export interface ProblemSummary {
   problem: PracticeProblem
