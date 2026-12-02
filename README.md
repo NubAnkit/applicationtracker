@@ -39,13 +39,13 @@ Then open http://localhost:5173.
 
 ## Database
 
-**Seed** — fill a "Sample" profile with sample applications:
+**Seed** — fill an empty database with sample applications:
 
 ```sh
 cd server && npm run seed
 ```
 
-**Reset and reseed** — replace the Sample profile's applications:
+**Reset and reseed** — wipe all data and replace it with the samples:
 
 ```sh
 cd server && npm run seed -- --reset

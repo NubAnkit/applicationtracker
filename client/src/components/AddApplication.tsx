@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api } from '../api'
 import { formatDay, todayISO } from '../format'
-import { useProfile } from '../profileContext'
+import { useSettings } from '../settingsContext'
 import type { Application, ApplicationInput } from '../types'
 import { ApplicationForm } from './ApplicationForm'
 
@@ -24,13 +24,13 @@ export function AddApplication({ onCreated }: { onCreated: (app: Application) =>
   const [text, setText] = useState('')
   const [filling, setFilling] = useState(false)
   const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
-  // Prefilled from this profile's settings; autofill replaces the position when it finds one.
-  const profile = useProfile()
+  // Prefilled from Settings; autofill replaces the position when it finds one.
+  const settings = useSettings()
   const [initial, setInitial] = useState<ApplicationInput>({
     status: 'applied',
     applied_date: todayISO(),
-    position: profile?.default_position ?? undefined,
-    account_email: profile?.default_account_email ?? undefined,
+    position: settings?.default_position ?? undefined,
+    account_email: settings?.default_account_email ?? undefined,
   })
   const [formKey, setFormKey] = useState(0)
   const [deadline, setDeadline] = useState<string | null>(null)

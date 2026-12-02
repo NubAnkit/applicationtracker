@@ -1,16 +1,15 @@
 import { useEffect, useState } from 'react'
-import { AUTH_REQUIRED_EVENT, PROFILE_REQUIRED_EVENT, api } from './api'
+import { AUTH_REQUIRED_EVENT, api } from './api'
 import { CropIcon } from './components/CropIcon'
 import { Login } from './components/Login'
 import { Modal } from './components/Modal'
 import { Panel } from './components/Panel'
-import { ProfilePicker } from './components/ProfilePicker'
 import { SettingsForm } from './components/SettingsForm'
 import { StatusChip } from './components/StatusChip'
 import { daysUntil } from './format'
-import { ProfileContext } from './profileContext'
+import { SettingsContext } from './settingsContext'
 import { STAGES } from './stages'
-import type { Profile } from './types'
+import type { Settings } from './types'
 import { ApplicationsView } from './views/ApplicationsView'
 import { DashboardView } from './views/DashboardView'
 import { PracticeView } from './views/PracticeView'
@@ -25,38 +24,32 @@ const TABS = [
 
 type TabKey = (typeof TABS)[number]['key']
 
-// out: gate password needed · pick: past the gate, no profile chosen · in: profile chosen
-type AuthState = 'checking' | 'out' | 'pick' | 'in'
+type AuthState = 'checking' | 'in' | 'out'
 
 function App() {
   const [tab, setTab] = useState<TabKey>('applications')
   const [auth, setAuth] = useState<AuthState>('checking')
   const [authEnabled, setAuthEnabled] = useState(false)
-  const [profile, setProfile] = useState<Profile | null>(null)
+  const [settings, setSettings] = useState<Settings | null>(null)
   const [showSettings, setShowSettings] = useState(false)
 
-  const checkSession = () =>
+  useEffect(() => {
     api.session().then(
       (s) => {
         setAuthEnabled(Boolean(s.authEnabled))
-        setProfile(s.profile ?? null)
-        setAuth(!s.authenticated ? 'out' : s.profile ? 'in' : 'pick')
+        setAuth(s.authenticated ? 'in' : 'out')
       },
       () => setAuth('out'),
     )
+    // Any 401 from the API (e.g. an expired session) sends us back to the login screen.
+    const onAuthRequired = () => setAuth('out')
+    window.addEventListener(AUTH_REQUIRED_EVENT, onAuthRequired)
+    return () => window.removeEventListener(AUTH_REQUIRED_EVENT, onAuthRequired)
+  }, [])
 
   useEffect(() => {
-    checkSession()
-    // A 401 (gate session expired) shows the login screen; a missing profile shows the picker.
-    const onAuthRequired = () => setAuth('out')
-    const onProfileRequired = () => setAuth('pick')
-    window.addEventListener(AUTH_REQUIRED_EVENT, onAuthRequired)
-    window.addEventListener(PROFILE_REQUIRED_EVENT, onProfileRequired)
-    return () => {
-      window.removeEventListener(AUTH_REQUIRED_EVENT, onAuthRequired)
-      window.removeEventListener(PROFILE_REQUIRED_EVENT, onProfileRequired)
-    }
-  }, [])
+    if (auth === 'in') api.getSettings().then(setSettings, () => setSettings(null))
+  }, [auth])
 
   // Open events due within 3 days (overdue included), shown as a count on the Upcoming tab.
   const [dueSoon, setDueSoon] = useState(0)
@@ -66,19 +59,11 @@ function App() {
       (events) => setDueSoon(events.filter((e) => !e.done && e.due_at && daysUntil(e.due_at) <= 3).length),
       () => setDueSoon(0),
     )
-  }, [auth, tab, profile?.id])
+  }, [auth, tab])
 
   async function logout() {
     await api.logout().catch(() => null)
-    setProfile(null)
     setAuth('out')
-  }
-
-  async function switchProfile() {
-    await api.clearProfile().catch(() => null)
-    setProfile(null)
-    setTab('applications')
-    setAuth('pick')
   }
 
   const header = (
@@ -89,37 +74,23 @@ function App() {
     </header>
   )
 
-  if (auth !== 'in' || !profile) {
+  if (auth !== 'in') {
     return (
       <div className="app">
         {header}
-        {auth === 'out' && <Login onLoggedIn={checkSession} />}
-        {auth === 'pick' && (
-          <ProfilePicker
-            onPicked={(p) => {
-              setProfile(p)
-              setAuth('in')
-            }}
-          />
-        )}
+        {auth === 'out' && <Login onLoggedIn={() => setAuth('in')} />}
       </div>
     )
   }
 
   return (
-    <ProfileContext.Provider value={profile}>
+    <SettingsContext.Provider value={settings}>
       <div className="app">
         {header}
 
-        <div className="farmer-bar">
-          <span>
-            Farmer: <strong>{profile.name}</strong>
-          </span>
-          <button className="btn btn--small" onClick={() => setShowSettings(true)}>
+        <div className="account-bar">
+          <button className="btn btn--small" onClick={() => setShowSettings(true)} disabled={!settings}>
             Settings
-          </button>
-          <button className="btn btn--small" onClick={switchProfile}>
-            Switch
           </button>
           {authEnabled && (
             <button className="btn btn--small" onClick={logout}>
@@ -146,8 +117,7 @@ function App() {
           ))}
         </nav>
 
-        {/* Keyed by profile so every view reloads its data after a switch. */}
-        <main key={profile.id}>
+        <main>
           {tab === 'applications' && (
             <>
               <ApplicationsView />
@@ -160,19 +130,19 @@ function App() {
           {tab === 'practice' && <PracticeView />}
         </main>
 
-        {showSettings && (
+        {showSettings && settings && (
           <Modal title="Settings" onClose={() => setShowSettings(false)}>
             <SettingsForm
-              profile={profile}
-              onSaved={(p) => {
-                setProfile(p)
+              settings={settings}
+              onSaved={(s) => {
+                setSettings(s)
                 setShowSettings(false)
               }}
             />
           </Modal>
         )}
       </div>
-    </ProfileContext.Provider>
+    </SettingsContext.Provider>
   )
 }
 

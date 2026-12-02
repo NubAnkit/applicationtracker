@@ -1,6 +1,6 @@
 # Application Tracker — Spec
 
-A personal job-application tracker that replaces a manually maintained spreadsheet. A few people share one deployment, each with their own private profile, usable from multiple computers and a phone, with a cozy pixel-art farm-game look.
+A personal job-application tracker that replaces a manually maintained spreadsheet. Single user, usable from multiple computers and a phone, with a cozy pixel-art farm-game look.
 
 ## Goals
 
@@ -61,20 +61,18 @@ Stages are editable later; start with these. Each has a crop-growth metaphor use
 ## Data model
 
 ```
-users          id, name (unique, case-insensitive), default_position,
-               default_account_email, created_at
-applications   id, user_id, company, position, location, work_mode (remote|hybrid|onsite),
+settings       id (always 1), default_position, default_account_email
+applications   id, company, position, location, work_mode (remote|hybrid|onsite),
                link, status, applied_date, notes, account_email,
                created_at, updated_at
 status_history id, application_id, status, changed_at
 events         id, application_id, type (oa|interview|deadline|other), title,
                due_at, done
-practice_problems  id, user_id, name (unique per user, case-insensitive), topic, created_at
+practice_problems  id, name (unique, case-insensitive), topic, created_at
 practice_attempts  id, problem_id, attempted_on, guessed_pattern, actual_pattern,
                    result (alone|hints|solution), hints, guess_correct (1/0/null), takeaway
 ```
 
-- Every user-data row belongs to a profile: applications and practice problems carry `user_id`; history and events belong through their application, attempts through their problem. Every query filters by the current profile, including lookups by id.
 - No passwords are stored. `account_email` records which login was used on a company portal.
 - Whenever an application's status changes (including creation), the server inserts a `status_history` row. The client never writes history directly.
 
@@ -121,15 +119,13 @@ Free extraction runs first, with no AI and no API key needed:
 - Page text is untrusted: the system prompt tells Claude to treat it as data only.
 - `GET /api/features` reports `{ claude: boolean }` so the client only shows the paste tab when a key is configured.
 
-## Auth & profiles
+## Auth
 
-**Gate:** a single shared password (`APP_PASSWORD`). `POST /api/login` sets a signed (HMAC-SHA256 with `SESSION_SECRET`), httpOnly, SameSite=Lax cookie holding its expiry, valid 30 days; `Secure` in production. Failed logins are limited to 10 per IP per 15 minutes. Locally, leaving `APP_PASSWORD` unset disables the gate. In production the server refuses to start without `APP_PASSWORD`, `SESSION_SECRET`, and `TURSO_DATABASE_URL`.
+A single shared password (`APP_PASSWORD`). `POST /api/login` sets a signed (HMAC-SHA256 with `SESSION_SECRET`), httpOnly, SameSite=Lax cookie holding its expiry, valid 30 days; `Secure` in production. No server-side sessions. All `/api/*` routes except `/api/health`, `/api/session`, `/api/login`, and `/api/logout` return 401 without it. Failed logins are limited to 10 per IP per 15 minutes. The client shows a login screen on any 401.
 
-**Profiles:** past the gate, a "Who's farming?" picker lists profiles; clicking one (no per-person password) sets a signed `profile` cookie (1 year). Anyone past the gate can pick any profile — profiles separate data, they don't secure it from each other. "+ New farmer" creates a profile. Each profile has its own applications, events, history, practice, and settings (name, default position, default account email used to prefill new applications). The nav shows the farmer with Settings / Switch / Log out.
+Locally, leaving `APP_PASSWORD` unset disables the gate. In production (`NODE_ENV=production`, set by the Dockerfile) the server refuses to start without `APP_PASSWORD`, `SESSION_SECRET`, and `TURSO_DATABASE_URL`.
 
-Routes before the gate: `/api/health`, `/api/session` (→ authenticated, authEnabled, profile), `/api/login`, `/api/logout`. Gate-only: `GET/POST /api/profiles`, `POST/DELETE /api/profile`. Everything else also needs a profile (403 `{ code: 'profile_required' }` otherwise), including `GET/PATCH /api/me`. The client shows the login screen on 401 and the picker on that 403.
-
-**Migration:** on startup, a database from before profiles gets `user_id` added to applications and a rebuilt `practice_problems` (names unique per user); existing data is assigned to a new "Ankit" profile. It runs once.
+**Settings:** `GET/PATCH /api/settings` holds the default position and account email prefilled on new applications (one row). Per-person profiles existed briefly and were removed; a startup migration converts a profiles-format database back (keeps the first profile's settings, drops `users` and `user_id`, restores globally unique practice problem names).
 
 ## Views (in build priority)
 
@@ -159,6 +155,6 @@ Cozy farm-game inspired, **original** pixel-art styling — no copied game asset
 6. ✅ Dashboard.
 7. ✅ Upcoming.
 8. ✅ Practice Plot (NeetCode tracking with coach-log import).
-9. ✅ Profiles: separate data and settings per person, picked by name after the gate.
+9. ✅ Settings (default position and account email), stored server-side.
 
 Note: Render's free tier sleeps after ~15 min idle; first load afterwards takes ~30–60s.

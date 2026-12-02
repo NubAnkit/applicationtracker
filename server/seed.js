@@ -1,6 +1,6 @@
-// Fills a "Sample" profile with sample applications for development.
-// Usage: npm run seed            (only if that profile has no applications)
-//        npm run seed -- --reset (replaces the Sample profile's applications)
+// Fills the database with sample applications for development.
+// Usage: npm run seed            (only if the database is empty)
+//        npm run seed -- --reset (wipes existing data first)
 
 import { db } from './server.js';
 
@@ -9,8 +9,6 @@ const ago = (daysAgo) => new Date(Date.now() - daysAgo * 86_400_000).toISOString
 const day = (daysAgo) => ago(daysAgo).slice(0, 10);
 
 // Each application lists its status path as [status, daysAgo] pairs, oldest first.
-const SAMPLE_PROFILE = 'Sample';
-
 const SAMPLES = [
   {
     company: 'Maple & Pine Software', position: 'Software Engineer Intern', location: 'Seattle, WA', work_mode: 'hybrid',
@@ -56,45 +54,34 @@ const SAMPLES = [
 ];
 
 const reset = process.argv.includes('--reset');
+const { rows } = await db.execute('SELECT COUNT(*) AS n FROM applications');
 
-// Samples live in their own profile so they never mix with real data.
-await db.execute({ sql: 'INSERT INTO users (name, default_position) VALUES (?, ?) ON CONFLICT(name) DO NOTHING', args: [SAMPLE_PROFILE, 'SWE'] });
-const userId = Number((await db.execute({ sql: 'SELECT id FROM users WHERE name = ?', args: [SAMPLE_PROFILE] })).rows[0].id);
-
-const { rows } = await db.execute({ sql: 'SELECT COUNT(*) AS n FROM applications WHERE user_id = ?', args: [userId] });
 if (rows[0].n > 0 && !reset) {
-  console.log(`The ${SAMPLE_PROFILE} profile already has ${rows[0].n} applications. Run with --reset to replace them.`);
+  console.log(`Database already has ${rows[0].n} applications. Run with --reset to replace them.`);
   process.exit(0);
 }
 
-const owned = 'SELECT id FROM applications WHERE user_id = ?';
-await db.batch([
-  { sql: `DELETE FROM events WHERE application_id IN (${owned})`, args: [userId] },
-  { sql: `DELETE FROM status_history WHERE application_id IN (${owned})`, args: [userId] },
-  { sql: 'DELETE FROM applications WHERE user_id = ?', args: [userId] },
-], 'write');
+const statements = reset
+  ? ['DELETE FROM events', 'DELETE FROM status_history', 'DELETE FROM applications', "DELETE FROM sqlite_sequence WHERE name IN ('applications', 'status_history', 'events')"]
+  : [];
 
-const tx = await db.transaction('write');
-try {
-  for (const s of SAMPLES) {
-    const [firstStatus, firstDay] = s.path[0];
-    const [lastStatus, lastDay] = s.path.at(-1);
-    const result = await tx.execute({
-      sql: `INSERT INTO applications (user_id, company, position, location, work_mode, link, status, applied_date, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      args: [userId, s.company, s.position, s.location, s.work_mode, s.link, lastStatus,
-        firstStatus === 'wishlist' ? null : day(firstDay), ago(firstDay), ago(lastDay)],
-    });
-    const id = Number(result.lastInsertRowid);
-    for (const [status, daysAgo] of s.path) {
-      await tx.execute({ sql: 'INSERT INTO status_history (application_id, status, changed_at) VALUES (?, ?, ?)', args: [id, status, ago(daysAgo)] });
-    }
-    for (const e of s.events ?? []) {
-      await tx.execute({ sql: 'INSERT INTO events (application_id, type, title, due_at) VALUES (?, ?, ?, ?)', args: [id, e.type, e.title, day(e.due)] });
-    }
+SAMPLES.forEach((s, i) => {
+  const id = i + 1;
+  const [firstStatus, firstDay] = s.path[0];
+  const [lastStatus, lastDay] = s.path.at(-1);
+  statements.push({
+    sql: `INSERT INTO applications (id, company, position, location, work_mode, link, status, applied_date, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    args: [id, s.company, s.position, s.location, s.work_mode, s.link, lastStatus,
+      firstStatus === 'wishlist' ? null : day(firstDay), ago(firstDay), ago(lastDay)],
+  });
+  for (const [status, daysAgo] of s.path) {
+    statements.push({ sql: 'INSERT INTO status_history (application_id, status, changed_at) VALUES (?, ?, ?)', args: [id, status, ago(daysAgo)] });
   }
-  await tx.commit();
-} finally {
-  tx.close();
-}
-console.log(`Seeded ${SAMPLES.length} sample applications into the ${SAMPLE_PROFILE} profile.`);
+  for (const e of s.events ?? []) {
+    statements.push({ sql: 'INSERT INTO events (application_id, type, title, due_at) VALUES (?, ?, ?, ?)', args: [id, e.type, e.title, day(e.due)] });
+  }
+});
+
+await db.batch(statements, 'write');
+console.log(`Seeded ${SAMPLES.length} sample applications.`);

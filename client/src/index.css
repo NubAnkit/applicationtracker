@@ -191,81 +191,14 @@ main {
   box-shadow: 0 2px 0 0 #8f3424;
 }
 
-/* ---------- Farmer bar & profile picker ---------- */
+/* ---------- Account bar ---------- */
 
-.farmer-bar {
+.account-bar {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   justify-content: center;
   gap: 8px 10px;
   margin: -20px 0 20px;
-  color: var(--parchment);
-  text-shadow: 1px 1px 0 var(--wood-dark);
-}
-
-.farmer-bar strong {
-  font-family: var(--font-pixel);
-}
-
-.farmer-bar .btn {
-  text-shadow: none;
-}
-
-.panel.picker {
-  max-width: 560px;
-  margin: 24px auto 0;
-}
-
-.picker__list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 16px;
-  margin: 0 0 16px;
-  padding: 0;
-  list-style: none;
-}
-
-.picker__farmer {
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 16px 8px 12px;
-  font-size: 1.1rem;
-  color: var(--ink);
-  background: var(--paper);
-  border: 0;
-  cursor: pointer;
-  box-shadow:
-    0 -2px 0 0 var(--parchment-dark),
-    0 2px 0 0 var(--parchment-dark),
-    -2px 0 0 0 var(--parchment-dark),
-    2px 0 0 0 var(--parchment-dark);
-}
-
-.picker__farmer:hover,
-.picker__farmer:focus-visible {
-  background: #fff;
-  box-shadow:
-    0 -2px 0 0 var(--leaf),
-    0 2px 0 0 var(--leaf),
-    -2px 0 0 0 var(--leaf),
-    2px 0 0 0 var(--leaf);
-}
-
-.picker__new {
-  display: grid;
-  gap: 8px;
-}
-
-.picker__new > label {
-  font-family: var(--font-pixel);
-  color: var(--ink-soft);
-}
-
-.picker__add {
-  color: var(--leaf-dark);
 }
 
 .settings__hint {

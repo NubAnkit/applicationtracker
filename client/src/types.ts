@@ -79,9 +79,7 @@ export interface PracticeAttempt {
   takeaway: string | null
 }
 
-export interface Profile {
-  id: number
-  name: string
+export interface Settings {
   default_position: string | null
   default_account_email: string | null
 }
