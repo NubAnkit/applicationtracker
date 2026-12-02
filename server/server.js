@@ -25,9 +25,6 @@ const db = createClient(
 const STATUSES = ['wishlist', 'applied', 'oa', 'screen', 'interviewing', 'offer', 'rejected'];
 const WORK_MODES = ['remote', 'hybrid', 'onsite'];
 const EVENT_TYPES = ['oa', 'interview', 'deadline', 'other'];
-const CONTACT_STATUSES = ['to_contact', 'reached_out', 'replied', 'talked', 'referred', 'no_response'];
-const CONTACT_RELATIONSHIPS = ['recruiter', 'employee', 'alumni', 'hiring_manager', 'friend', 'other'];
-const CONTACT_CHANNELS = ['linkedin', 'email', 'text', 'in_person', 'other'];
 
 // ---------- Schema ----------
 
@@ -93,13 +90,8 @@ async function initSchema() {
       name TEXT NOT NULL,
       company TEXT,
       role TEXT,
-      relationship TEXT,
-      channel TEXT,
       link TEXT,
-      status TEXT NOT NULL DEFAULT 'to_contact',
       last_contacted_on TEXT,
-      follow_up_on TEXT,
-      application_id INTEGER,
       notes TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -151,7 +143,9 @@ async function removeProfiles() {
 
 const APP_FIELDS = ['company', 'position', 'location', 'work_mode', 'link', 'status', 'applied_date', 'notes', 'account_email'];
 const EVENT_FIELDS = ['application_id', 'type', 'title', 'due_at', 'done'];
-const CONTACT_FIELDS = ['name', 'company', 'role', 'relationship', 'channel', 'link', 'status', 'last_contacted_on', 'follow_up_on', 'application_id', 'notes'];
+// Databases created before the People tab was simplified also have relationship, channel, status,
+// follow_up_on, and application_id columns; they're no longer read or written.
+const CONTACT_FIELDS = ['name', 'company', 'role', 'link', 'last_contacted_on', 'notes'];
 
 // Keeps only known fields and validates enums. Returns { data } or { error }.
 function pickFields(body, fields) {
@@ -163,11 +157,6 @@ function pickFields(body, fields) {
   if (data.work_mode != null && !WORK_MODES.includes(data.work_mode)) return { error: `Invalid work_mode: ${data.work_mode}` };
   if (data.type !== undefined && !EVENT_TYPES.includes(data.type)) return { error: `Invalid event type: ${data.type}` };
   if (data.done !== undefined) data.done = data.done ? 1 : 0;
-  if (fields === CONTACT_FIELDS) {
-    if (data.status !== undefined && !CONTACT_STATUSES.includes(data.status)) return { error: `Invalid status: ${data.status}` };
-    if (data.relationship != null && !CONTACT_RELATIONSHIPS.includes(data.relationship)) return { error: `Invalid relationship: ${data.relationship}` };
-    if (data.channel != null && !CONTACT_CHANNELS.includes(data.channel)) return { error: `Invalid channel: ${data.channel}` };
-  }
   return { data };
 }
 
@@ -753,7 +742,6 @@ app.delete('/api/applications/:id', async (req, res) => {
     { sql: 'DELETE FROM applications WHERE id = ?', args: [id] },
     { sql: 'DELETE FROM status_history WHERE application_id = ?', args: [id] },
     { sql: 'DELETE FROM events WHERE application_id = ?', args: [id] },
-    { sql: 'UPDATE contacts SET application_id = NULL WHERE application_id = ?', args: [id] },
   ], 'write');
   if (result.rowsAffected === 0) return res.status(404).json({ error: 'Not found' });
   res.status(204).end();
@@ -820,25 +808,22 @@ app.delete('/api/events/:id', async (req, res) => {
 
 // Contacts (people reached out to)
 
-async function checkContact(data) {
+function checkContact(data) {
   if (data.name !== undefined && !String(data.name ?? '').trim()) return 'Name is required';
-  if (data.application_id != null) {
-    const { rows } = await db.execute({ sql: 'SELECT 1 FROM applications WHERE id = ?', args: [Number(data.application_id)] });
-    if (rows.length === 0) return 'Application not found';
-  }
+  if (data.company !== undefined && !String(data.company ?? '').trim()) return 'Company is required';
   return null;
 }
 
 app.get('/api/contacts', async (req, res) => {
-  const { rows } = await db.execute('SELECT * FROM contacts ORDER BY updated_at DESC, id DESC');
+  const { rows } = await db.execute('SELECT id, name, company, role, link, last_contacted_on, notes, created_at, updated_at FROM contacts ORDER BY updated_at DESC, id DESC');
   res.json(rows);
 });
 
 app.post('/api/contacts', async (req, res) => {
   const { data, error } = pickFields(req.body, CONTACT_FIELDS);
   if (error) return res.status(400).json({ error });
-  if (!data.name) return res.status(400).json({ error: 'Name is required' });
-  const problem = await checkContact(data);
+  if (!data.name || !data.company) return res.status(400).json({ error: 'Company and name are required' });
+  const problem = checkContact(data);
   if (problem) return res.status(400).json({ error: problem });
   const cols = Object.keys(data);
   const result = await db.execute({
@@ -852,7 +837,7 @@ app.patch('/api/contacts/:id', async (req, res) => {
   const { data, error } = pickFields(req.body, CONTACT_FIELDS);
   if (error) return res.status(400).json({ error });
   if (Object.keys(data).length === 0) return res.status(400).json({ error: 'No fields to update' });
-  const problem = await checkContact(data);
+  const problem = checkContact(data);
   if (problem) return res.status(400).json({ error: problem });
   const cols = Object.keys(data);
   const result = await db.execute({

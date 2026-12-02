@@ -71,10 +71,10 @@ events         id, application_id, type (oa|interview|deadline|other), title,
 practice_problems  id, name (unique, case-insensitive), topic, created_at
 practice_attempts  id, problem_id, attempted_on, guessed_pattern, actual_pattern,
                    result (alone|hints|solution), hints, guess_correct (1/0/null), takeaway
-contacts       id, name, company, role, relationship (recruiter|employee|alumni|hiring_manager|friend|other),
-               channel (linkedin|email|text|in_person|other), link (URL or email), status
-               (to_contact|reached_out|replied|talked|referred|no_response), last_contacted_on,
-               follow_up_on, application_id (optional), notes, created_at, updated_at
+contacts       id, company (required for new contacts), name, role, link (URL or email),
+               last_contacted_on, notes, created_at, updated_at
+               (older databases also have unused relationship, channel, status,
+               follow_up_on, application_id columns)
 ```
 
 - No passwords are stored. `account_email` records which login was used on a company portal.
@@ -98,7 +98,7 @@ DELETE /api/events/:id
 GET    /api/contacts
 POST   /api/contacts
 PATCH  /api/contacts/:id
-DELETE /api/contacts/:id               (deleting an application unlinks its contacts)
+DELETE /api/contacts/:id
 
 GET    /api/practice                   { problems, attempts }
 POST   /api/practice/import            { text }  →  { added, skipped, errors }
@@ -144,7 +144,7 @@ Locally, leaving `APP_PASSWORD` unset disables the gate. In production (`NODE_EN
 
 4. **Practice** ("Practice Plot") — NeetCode tracking fed by the Claude coach Project. Paste the coach's log lines (`| date | problem | guessed | actual | result | takeaway |`, or the whole progress log); the server parses them, skips exact repeats, derives the topic from the actual pattern, and judges the guess with keyword/substring matching (flippable per attempt). Redo rule: solution → 1 day, hints → 3, alone → 14, alone twice in a row → 30. Mastery reuses crop sprites by alone-streak (seed → sprout → seedling → growing → harvested). Shows stat tiles (problems, pattern-spotted %, solved alone on latest try, due), a "Due for a redo" list, a problems table, per-topic pattern accuracy, and a per-problem detail with attempts, a LeetCode link, and "Copy coach prompt" — which includes the attempt history but never the pattern or takeaway.
 
-5. **People** ("Neighbors") — people reached out to, grouped by company. Company is the first (required) field when adding someone. Companies are listed A–Z (case/spacing variants merged, shown with the most common capitalized spelling; "No company" last), collapsed by default with a ▸/▾ toggle and Expand all / Collapse all. Each company row shows the number of people, the furthest status reached, the earliest open follow-up, any linked application, and "+ Add person" (company prefilled). Expanded rows list each person: name + role/relationship, inline status chip, last contact, follow-up, linked application, LinkedIn/email link. Search and the status filter (Active/Closed shortcuts) auto-expand matching companies. Changing status to Reached out / Replied / Talked records today as the last contact; Reached out also sets a follow-up 7 days out if none; Referred / No response clear the follow-up. Follow-ups due today or earlier are listed at the top with "Followed up" (logs today, re-reminds in 7 days) and "Clear". Edit/delete in a modal.
+5. **People** ("Neighbors") — people reached out to, grouped by company. Each person has company (first, required), name, role, profile link or email, last contacted date, and notes. Companies are listed A–Z (case/spacing variants merged, shown with the most common capitalized spelling; legacy entries without a company under "No company", last), collapsed by default with a ▸/▾ toggle and Expand all / Collapse all. Each company row shows how many people and the most recent contact date, plus "+ Add person" (company prefilled). Expanded rows show name + role, last contact, notes (clamped to two lines), and a LinkedIn/Email/Profile link. Search covers name, company, role, and notes, and opens matching companies. Edit/delete in a modal.
 
 ## Look & feel
 
@@ -168,6 +168,6 @@ Cozy farm-game inspired, **original** pixel-art styling — no copied game asset
 7. ✅ Upcoming.
 8. ✅ Practice Plot (NeetCode tracking with coach-log import).
 9. ✅ Settings (default position and account email), stored server-side.
-10. ✅ People: contacts reached out to, with follow-up reminders.
+10. ✅ People: contacts reached out to, grouped by company.
 
 Note: Render's free tier sleeps after ~15 min idle; first load afterwards takes ~30–60s.

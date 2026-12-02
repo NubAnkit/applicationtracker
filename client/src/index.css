@@ -441,18 +441,6 @@ main {
 .chip--offer { --chip-bg: #fbe08a; --chip-edge: #b8862a; }
 .chip--rejected { --chip-bg: #ecd2c4; --chip-edge: #9a5a45; --chip-ink: #5a2a1a; }
 
-.chip--contact-to_contact { --chip-bg: #fbf0d0; --chip-edge: #a0703a; }
-.chip--contact-reached_out { --chip-bg: #f1dfb5; --chip-edge: #8b5a2b; }
-.chip--contact-replied { --chip-bg: #e3f2c8; --chip-edge: #6b9e3e; }
-.chip--contact-talked { --chip-bg: #c3e39a; --chip-edge: #3c7a2a; }
-.chip--contact-referred { --chip-bg: #fbe08a; --chip-edge: #b8862a; }
-.chip--contact-no_response { --chip-bg: #e3dacb; --chip-edge: #8a7a62; --chip-ink: #4a3f30; }
-
-/* Contact chips have no crop icon, so pad the text evenly */
-.chip[class*='chip--contact-'] {
-  padding-left: 10px;
-}
-
 /* ---------- People ---------- */
 
 .contact-sub {
@@ -462,8 +450,13 @@ main {
   color: var(--ink-soft);
 }
 
-.contacts-toolbar {
-  margin-top: 20px;
+.contact-notes {
+  max-width: 420px;
+  color: var(--ink-soft);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 
 /* Company rows group the people at each company */
