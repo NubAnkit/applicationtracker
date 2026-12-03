@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { STAGES, type StageKey } from '../stages'
+import { companyDomain } from '../logos'
 import type { ApplicationInput } from '../types'
 
 interface Props {
@@ -10,7 +11,7 @@ interface Props {
   extraActions?: ReactNode
 }
 
-type FormValues = Record<'company' | 'position' | 'location' | 'link' | 'applied_date' | 'notes', string> & {
+type FormValues = Record<'company' | 'position' | 'location' | 'link' | 'applied_date' | 'notes' | 'company_domain', string> & {
   status: StageKey
 }
 
@@ -22,6 +23,7 @@ const toForm = (a: ApplicationInput): FormValues => ({
   status: a.status ?? 'applied',
   applied_date: a.applied_date ?? '',
   notes: a.notes ?? '',
+  company_domain: a.company_domain ?? '',
 })
 
 export function ApplicationForm({ initial, onSubmit, submitLabel, showStatus, extraActions }: Props) {
@@ -39,10 +41,11 @@ export function ApplicationForm({ initial, onSubmit, submitLabel, showStatus, ex
     try {
       // Empty strings become null on the server. Work mode isn't a form field, but one detected by
       // autofill is still saved so the table's Remote/Hybrid tags and filter keep working.
-      const { status, ...rest } = values
+      // The logo website is only editable when editing; adding leaves it to the automatic guess.
+      const { status, company_domain, ...rest } = values
       await onSubmit({
         ...rest,
-        ...(showStatus ? { status } : {}),
+        ...(showStatus ? { status } : { company_domain }),
         ...(initial.work_mode ? { work_mode: initial.work_mode } : {}),
       })
     } catch (err) {
@@ -87,6 +90,18 @@ export function ApplicationForm({ initial, onSubmit, submitLabel, showStatus, ex
           <label htmlFor="f-link">Job link</label>
           <input id="f-link" type="url" className="input" placeholder="https://" value={values.link} onChange={set('link')} />
         </div>
+        {!showStatus && (
+          <div className="field field--wide">
+            <label htmlFor="f-domain">Company website (for the logo)</label>
+            <input
+              id="f-domain"
+              className="input"
+              placeholder={`Auto: ${companyDomain({ company: values.company, link: values.link }) ?? 'none'}`}
+              value={values.company_domain}
+              onChange={set('company_domain')}
+            />
+          </div>
+        )}
         <div className="field field--wide">
           <label htmlFor="f-notes">Notes</label>
           <textarea id="f-notes" className="input" rows={3} value={values.notes} onChange={set('notes')} />

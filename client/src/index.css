@@ -521,6 +521,46 @@ main {
   padding-left: 48px;
 }
 
+/* ---------- Company logos ---------- */
+
+.company-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.company-logo {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  vertical-align: middle;
+  background: #fff;
+  box-shadow:
+    0 -2px 0 0 var(--parchment-dark),
+    0 2px 0 0 var(--parchment-dark),
+    -2px 0 0 0 var(--parchment-dark),
+    2px 0 0 0 var(--parchment-dark);
+}
+
+.company-logo img {
+  display: block;
+  object-fit: contain;
+}
+
+.company-logo__letter {
+  font-weight: 800;
+  line-height: 1;
+  color: var(--wood);
+}
+
+.detail__position {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 /* ---------- Empty state ---------- */
 
 .empty {

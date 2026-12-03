@@ -4,6 +4,7 @@ import { daysBetween, formatTimestamp, todayISO } from '../format'
 import { STAGE_BY_KEY, type StageKey } from '../stages'
 import { EVENT_TYPES, type AppEvent, type Application, type EventType, type HistoryEntry } from '../types'
 import { ApplicationForm } from './ApplicationForm'
+import { CompanyLogo } from './CompanyLogo'
 import { CropIcon } from './CropIcon'
 import { DueLabel } from './DueLabel'
 import { StatusSelect } from './StatusSelect'
@@ -60,7 +61,10 @@ export function ApplicationDetail({ app, onStatusChange, onSave, onDelete, onEve
       <div className="detail__top">
         <CropIcon stage={app.status} size={64} title={STAGE_BY_KEY[app.status].crop} />
         <div className="detail__headline">
-          <p className="detail__position">{app.position}</p>
+          <p className="detail__position">
+            <CompanyLogo company={app.company} link={app.link} domain={app.company_domain} size={28} />
+            {app.position}
+          </p>
           <div className="detail__meta">
             <StatusSelect value={app.status} onChange={(s) => run(() => onStatusChange(s))} />
             {app.link && (

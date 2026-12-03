@@ -62,7 +62,7 @@ Stages are editable later; start with these. Each has a crop-growth metaphor use
 
 ```
 settings       id (always 1), default_position, default_account_email
-applications   id, company, position, location, work_mode (remote|hybrid|onsite),
+applications   id, company, company_domain (logo website override), position, location, work_mode (remote|hybrid|onsite),
                link, status, applied_date, notes, account_email,
                created_at, updated_at
 status_history id, application_id, status, changed_at
@@ -78,6 +78,7 @@ contacts       id, company (required for new contacts), name, role, link (URL or
 ```
 
 - The application form has no work mode or account email fields. `work_mode` is still saved when autofill detects it (it drives the Remote/Hybrid tag and the Location filter); `account_email` is no longer shown or edited.
+- Company logos: the client guesses each company's website from its job link (applicant-tracking slugs like `jobs.lever.co/palantir`, Workday subdomains, or the employer's own careers host) or else its name (`Spotify` → spotify.com), unless `company_domain` is set (edit form only, "Company website (for the logo)"). Logos load through `/api/logo` and appear beside the company in the Applications table and detail; a letter tile shows when there's no logo.
 - No passwords are stored. `account_email` records which login was used on a company portal.
 - Whenever an application's status changes (including creation), the server inserts a `status_history` row. The client never writes history directly.
 
@@ -105,6 +106,8 @@ GET    /api/practice                   { problems, attempts }
 POST   /api/practice/import            { text }  →  { added, skipped, errors }
 PATCH  /api/practice/attempts/:id      guess_correct, result
 DELETE /api/practice/attempts/:id      (removes the problem when no attempts remain)
+
+GET    /api/logo?domain=…           company favicon (Google's favicon service, cached in memory; 404 when none)
 
 POST   /api/autofill    { url } | { text }  →  suggested fields
 POST   /api/login, /api/logout          (password gate, before deploy)

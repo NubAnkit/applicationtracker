@@ -99,6 +99,10 @@ async function initSchema() {
   ], 'write');
 
   await removeProfiles();
+
+  if (!(await columnsOf('applications')).includes('company_domain')) {
+    await db.execute('ALTER TABLE applications ADD COLUMN company_domain TEXT');
+  }
 }
 
 const columnsOf = async (table) => (await db.execute(`PRAGMA table_info(${table})`)).rows.map((r) => r.name);
@@ -141,7 +145,7 @@ async function removeProfiles() {
 
 // ---------- Helpers ----------
 
-const APP_FIELDS = ['company', 'position', 'location', 'work_mode', 'link', 'status', 'applied_date', 'notes', 'account_email'];
+const APP_FIELDS = ['company', 'position', 'location', 'work_mode', 'link', 'status', 'applied_date', 'notes', 'account_email', 'company_domain'];
 const EVENT_FIELDS = ['application_id', 'type', 'title', 'due_at', 'done'];
 // Databases created before the People tab was simplified also have relationship, channel, status,
 // follow_up_on, and application_id columns; they're no longer read or written.
@@ -937,6 +941,34 @@ app.delete('/api/practice/attempts/:id', async (req, res) => {
     },
   ], 'write');
   res.status(204).end();
+});
+
+// Company logos: favicons from Google's favicon service, cached in memory. Unknown domains
+// return 404 so the client can show a letter tile instead of a generic globe.
+
+const LOGO_CACHE_MAX = 500;
+const logoCache = new Map(); // domain → { body, type } or null when there's no logo
+
+app.get('/api/logo', async (req, res) => {
+  const domain = String(req.query.domain ?? '').trim().toLowerCase();
+  if (!/^(?=.{3,253}$)([a-z0-9-]+\.)+[a-z]{2,}$/.test(domain)) return res.status(400).end();
+
+  if (!logoCache.has(domain)) {
+    let entry = null;
+    try {
+      const r = await fetch(`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`, { signal: AbortSignal.timeout(5000) });
+      if (r.ok) entry = { body: Buffer.from(await r.arrayBuffer()), type: r.headers.get('content-type') ?? 'image/png' };
+    } catch {
+      return res.status(502).end(); // network trouble: don't cache, try again next time
+    }
+    if (logoCache.size >= LOGO_CACHE_MAX) logoCache.delete(logoCache.keys().next().value);
+    logoCache.set(domain, entry);
+  }
+
+  const logo = logoCache.get(domain);
+  res.set('Cache-Control', 'private, max-age=604800');
+  if (!logo) return res.status(404).end();
+  res.type(logo.type).send(logo.body);
 });
 
 app.get('/api/features', (req, res) => res.json({ claude: Boolean(claude) }));

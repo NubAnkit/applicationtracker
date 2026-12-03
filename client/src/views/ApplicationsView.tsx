@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { api } from '../api'
 import { AddApplication } from '../components/AddApplication'
 import { ApplicationDetail } from '../components/ApplicationDetail'
+import { CompanyLogo } from '../components/CompanyLogo'
 import { CropIcon } from '../components/CropIcon'
 import { DueLabel } from '../components/DueLabel'
 import { FilterMenu, type FilterOption } from '../components/FilterMenu'
@@ -251,9 +252,12 @@ export function ApplicationsView() {
               {visible.map((a) => (
                 <tr key={a.id} onClick={() => setSelectedId(a.id)}>
                   <td className="crops__company">
-                    <button className="link-button" onClick={() => setSelectedId(a.id)}>
-                      {a.company}
-                    </button>
+                    <span className="company-cell">
+                      <CompanyLogo company={a.company} link={a.link} domain={a.company_domain} />
+                      <button className="link-button" onClick={() => setSelectedId(a.id)}>
+                        {a.company}
+                      </button>
+                    </span>
                   </td>
                   <td className="crops__position">{a.position}</td>
                   <td className="crops__location" data-label="Location">

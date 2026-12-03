@@ -14,6 +14,7 @@ export interface Application {
   applied_date: string | null // YYYY-MM-DD
   notes: string | null
   account_email: string | null
+  company_domain: string | null // website override for the logo; guessed when empty
   created_at: string // UTC "YYYY-MM-DD HH:MM:SS"
   updated_at: string
   next_due_at: string | null // earliest open event date
