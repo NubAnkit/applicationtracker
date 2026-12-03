@@ -451,7 +451,10 @@ main {
 }
 
 .contact-notes {
-  max-width: 420px;
+  max-width: 640px;
+  margin-top: 4px;
+  font-size: var(--text-sm);
+  font-style: italic;
   color: var(--ink-soft);
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -517,8 +520,10 @@ main {
   margin-left: auto;
 }
 
-.person-row td:first-child {
-  padding-left: 48px;
+/* Names line up under the company logo, and the Name header lines up with the names */
+.person-row td:first-child,
+.contacts-table th:first-child {
+  padding-left: 50px;
 }
 
 /* ---------- Company logos ---------- */

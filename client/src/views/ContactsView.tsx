@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '../api'
 import { ContactForm } from '../components/ContactForm'
+import { CompanyLogo } from '../components/CompanyLogo'
 import { CropIcon } from '../components/CropIcon'
 import { Modal } from '../components/Modal'
 import { Panel } from '../components/Panel'
@@ -46,7 +47,8 @@ export function ContactsView() {
   const [search, setSearch] = useState('')
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [adding, setAdding] = useState<{ company: string } | null>(null)
-  const [expanded, setExpanded] = useState<Set<string>>(new Set())
+  // Companies are open unless collapsed.
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
 
   useEffect(() => {
     api
@@ -76,9 +78,9 @@ export function ContactsView() {
   }, [contacts, search])
 
   // Searching opens every matching company so the matches are visible.
-  const isOpen = (key: string) => searching || expanded.has(key)
+  const isOpen = (key: string) => searching || !collapsed.has(key)
   const toggle = (key: string) =>
-    setExpanded((prev) => {
+    setCollapsed((prev) => {
       const next = new Set(prev)
       if (next.has(key)) next.delete(key)
       else next.add(key)
@@ -126,9 +128,9 @@ export function ContactsView() {
               {!searching && groups.length > 1 && (
                 <button
                   className="btn btn--small"
-                  onClick={() => setExpanded(expanded.size >= groups.length ? new Set() : new Set(groups.map((g) => g.key)))}
+                  onClick={() => setCollapsed(collapsed.size > 0 ? new Set() : new Set(groups.map((g) => g.key)))}
                 >
-                  {expanded.size >= groups.length ? 'Collapse all' : 'Expand all'}
+                  {collapsed.size > 0 ? 'Expand all' : 'Collapse all'}
                 </button>
               )}
             </div>
@@ -141,7 +143,6 @@ export function ContactsView() {
                   <tr>
                     <th>Name</th>
                     <th>Last contact</th>
-                    <th>Notes</th>
                     <th>
                       <span className="sr-only">Link</span>
                     </th>
@@ -152,7 +153,7 @@ export function ContactsView() {
                   return (
                     <tbody key={g.key || '_none'} className={`company-group ${open ? 'company-group--open' : ''}`}>
                       <tr className="company-row" onClick={() => !searching && toggle(g.key)}>
-                        <td colSpan={4}>
+                        <td colSpan={3}>
                           <div className="company-row__inner">
                             <button
                               className="company-row__toggle"
@@ -166,6 +167,7 @@ export function ContactsView() {
                             >
                               <PixelGlyph glyph={open ? 'arrowDown' : 'arrowRight'} />
                             </button>
+                            {g.key && <CompanyLogo company={g.name} />}
                             <span className="company-row__name">{g.name}</span>
                             <span className="company-row__count">
                               {g.people.length} {g.people.length === 1 ? 'person' : 'people'}
@@ -193,11 +195,9 @@ export function ContactsView() {
                                   {c.name}
                                 </button>
                                 {c.role && <span className="contact-sub">{c.role}</span>}
+                                {c.notes && <span className="contact-notes">{c.notes}</span>}
                               </td>
                               <td data-label="Last contact">{c.last_contacted_on ? formatDay(c.last_contacted_on) : <span className="muted">—</span>}</td>
-                              <td data-label="Notes">
-                                {c.notes ? <span className="contact-notes">{c.notes}</span> : <span className="muted">—</span>}
-                              </td>
                               <td className="crops__link">
                                 {link && (
                                   <a href={link.href} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
@@ -225,7 +225,11 @@ export function ContactsView() {
             onSubmit={async (values) => {
               const created = await api.createContact(values)
               setContacts((list) => [created, ...list])
-              setExpanded((prev) => new Set(prev).add(companyKey(created)))
+              setCollapsed((prev) => {
+                const next = new Set(prev)
+                next.delete(companyKey(created))
+                return next
+              })
               setAdding(null)
             }}
           />
