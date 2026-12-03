@@ -443,51 +443,27 @@ main {
 
 /* ---------- People ---------- */
 
-.contact-sub {
-  display: block;
-  font-size: var(--text-sm);
-  font-weight: 400;
-  color: var(--ink-soft);
+.people {
+  display: grid;
+  gap: 18px;
 }
 
-.contact-notes {
-  max-width: 640px;
-  margin-top: 4px;
-  font-size: var(--text-sm);
-  font-style: italic;
-  color: var(--ink-soft);
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-}
-
-/* Company rows group the people at each company */
-.company-row {
+/* Company header: toggle, logo, name, count, add */
+.people-group__header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--parchment-dark);
   cursor: pointer;
 }
 
-.company-row td {
-  padding: 12px 10px;
-}
-
-.company-group--open .company-row td {
-  background: rgb(255 250 240 / 0.6);
-}
-
-.company-row__inner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 12px;
-}
-
-.company-row__toggle {
+.people-group__toggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   color: var(--wood);
   background: transparent;
@@ -495,47 +471,109 @@ main {
   cursor: pointer;
 }
 
-.company-row__toggle:hover {
+.people-group__toggle:hover {
   color: var(--ink);
-  background: var(--parchment-dark);
 }
 
-.company-row__toggle:disabled {
+.people-group__toggle:disabled {
   cursor: default;
-  background: transparent;
 }
 
-.company-row__name {
+.people-group__name {
+  margin: 0;
   font-size: var(--text-lg);
   font-weight: 800;
 }
 
-.company-row__count,
-.company-row__meta {
+.people-group__count {
   font-size: var(--text-sm);
   color: var(--ink-soft);
 }
 
-.company-row__add {
+.people-group__add {
   margin-left: auto;
 }
 
-.contacts-table {
-  table-layout: fixed;
+.people-group__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.contacts-table__last {
-  width: 150px;
+/* One line per person: name · role on the left, date and link in fixed slots on the right */
+.person {
+  display: grid;
+  grid-template-columns: 1fr 72px 92px;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 4px 9px 34px;
+  border-bottom: 1px solid var(--parchment-dark);
+  cursor: pointer;
 }
 
-.contacts-table__link {
-  width: 120px;
+.person:hover {
+  background: rgb(255 250 240 / 0.7);
 }
 
-/* Names line up under the company logo, and the Name header lines up with the names */
-.person-row td:first-child,
-.contacts-table th:first-child {
-  padding-left: 50px;
+.person__main {
+  min-width: 0;
+}
+
+.person__name {
+  font-weight: 700;
+}
+
+.person__role {
+  color: var(--ink-soft);
+}
+
+.person__role::before {
+  content: ' · ';
+}
+
+.person__notes {
+  max-width: 640px;
+  margin: 2px 0 0;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  font-style: italic;
+  color: var(--ink-soft);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.person__date {
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.person__link {
+  font-size: var(--text-sm);
+  text-align: right;
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .person {
+    grid-template-columns: 1fr auto;
+    gap: 2px 12px;
+    padding-left: 8px;
+  }
+
+  .person__main {
+    grid-column: 1 / -1;
+  }
+
+  .person__date {
+    text-align: left;
+  }
+
+  .people-group__add {
+    font-size: var(--text-xs);
+  }
 }
 
 /* ---------- Company logos ---------- */
@@ -1905,24 +1943,6 @@ textarea.input {
   }
 }
 
-@media (max-width: 760px) {
-  .contacts-table .company-group {
-    margin-bottom: 20px;
-  }
-
-  .contacts-table .person-row {
-    margin-left: 16px;
-  }
-
-  .contacts-table .person-row td:first-child {
-    padding-left: 0;
-  }
-
-  .company-row td {
-    padding: 0;
-    background: transparent !important;
-  }
-}
 
 @media (max-width: 600px) {
   .funnel__row {

@@ -136,85 +136,72 @@ export function ContactsView() {
             {groups.length === 0 ? (
               <p className="muted empty">Nobody matches that search.</p>
             ) : (
-              <table className="crops contacts-table">
-                {/* Fixed widths, so columns don't shift when companies collapse or expand */}
-                <colgroup>
-                  <col />
-                  <col className="contacts-table__last" />
-                  <col className="contacts-table__link" />
-                </colgroup>
-                <thead>
-                  <tr>
-                    <th>Name</th>
-                    <th>Last contact</th>
-                    <th>
-                      <span className="sr-only">Link</span>
-                    </th>
-                  </tr>
-                </thead>
+              <div className="people">
                 {groups.map((g) => {
                   const open = isOpen(g.key)
                   return (
-                    <tbody key={g.key || '_none'} className={`company-group ${open ? 'company-group--open' : ''}`}>
-                      <tr className="company-row" onClick={() => !searching && toggle(g.key)}>
-                        <td colSpan={3}>
-                          <div className="company-row__inner">
-                            <button
-                              className="company-row__toggle"
-                              aria-expanded={open}
-                              aria-label={`${open ? 'Collapse' : 'Expand'} ${g.name}`}
-                              disabled={searching}
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                toggle(g.key)
-                              }}
-                            >
-                              <PixelGlyph glyph={open ? 'arrowDown' : 'arrowRight'} />
-                            </button>
-                            {g.key && <CompanyLogo company={g.name} />}
-                            <span className="company-row__name">{g.name}</span>
-                            <span className="company-row__count">
-                              {g.people.length} {g.people.length === 1 ? 'person' : 'people'}
-                            </span>
-                            <button
-                              className="btn btn--small company-row__add"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                setAdding({ company: g.key ? g.name : '' })
-                              }}
-                            >
-                              + Add person
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                      {open &&
-                        g.people.map((c) => {
-                          const link = c.link ? contactLink(c.link) : null
-                          return (
-                            <tr key={c.id} className="person-row" onClick={() => setSelectedId(c.id)}>
-                              <td className="crops__company">
-                                <button className="link-button" onClick={() => setSelectedId(c.id)}>
-                                  {c.name}
-                                </button>
-                                {c.role && <span className="contact-sub">{c.role}</span>}
-                                {c.notes && <span className="contact-notes">{c.notes}</span>}
-                              </td>
-                              <td data-label="Last contact">{c.last_contacted_on ? formatDay(c.last_contacted_on) : <span className="muted">—</span>}</td>
-                              <td className="crops__link">
-                                {link && (
-                                  <a href={link.href} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
-                                    {link.label} ↗
-                                  </a>
-                                )}
-                              </td>
-                            </tr>
-                          )
-                        })}
-                    </tbody>
+                    <section key={g.key || '_none'} className="people-group">
+                      <div className="people-group__header" onClick={() => !searching && toggle(g.key)}>
+                        <button
+                          className="people-group__toggle"
+                          aria-expanded={open}
+                          aria-label={`${open ? 'Collapse' : 'Expand'} ${g.name}`}
+                          disabled={searching}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            toggle(g.key)
+                          }}
+                        >
+                          <PixelGlyph glyph={open ? 'arrowDown' : 'arrowRight'} />
+                        </button>
+                        {g.key && <CompanyLogo company={g.name} />}
+                        <h3 className="people-group__name">{g.name}</h3>
+                        <span className="people-group__count">
+                          {g.people.length} {g.people.length === 1 ? 'person' : 'people'}
+                        </span>
+                        <button
+                          className="btn btn--small people-group__add"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setAdding({ company: g.key ? g.name : '' })
+                          }}
+                        >
+                          + Add person
+                        </button>
+                      </div>
+
+                      {open && (
+                        <ul className="people-group__list">
+                          {g.people.map((c) => {
+                            const link = c.link ? contactLink(c.link) : null
+                            return (
+                              <li key={c.id} className="person" onClick={() => setSelectedId(c.id)}>
+                                <div className="person__main">
+                                  <button className="link-button person__name" onClick={() => setSelectedId(c.id)}>
+                                    {c.name}
+                                  </button>
+                                  {c.role && <span className="person__role">{c.role}</span>}
+                                  {c.notes && <p className="person__notes">{c.notes}</p>}
+                                </div>
+                                <span className="person__date" title="Last contacted">
+                                  {c.last_contacted_on ? formatDay(c.last_contacted_on) : ''}
+                                </span>
+                                <span className="person__link">
+                                  {link && (
+                                    <a href={link.href} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
+                                      {link.label} ↗
+                                    </a>
+                                  )}
+                                </span>
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      )}
+                    </section>
                   )
                 })}
-              </table>
+              </div>
             )}
           </>
         )}
