@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api } from '../api'
-import { formatDay, todayISO } from '../format'
+import { todayISO } from '../format'
 import { useSettings } from '../settingsContext'
 import type { Application, ApplicationInput } from '../types'
 import { ApplicationForm } from './ApplicationForm'
@@ -32,8 +32,6 @@ export function AddApplication({ onCreated }: { onCreated: (app: Application) =>
     position: settings?.default_position ?? undefined,
   })
   const [formKey, setFormKey] = useState(0)
-  const [deadline, setDeadline] = useState<string | null>(null)
-  const [addDeadline, setAddDeadline] = useState(true)
 
   useEffect(() => {
     api.features().then((f) => setClaudeEnabled(f.claude), () => setClaudeEnabled(false))
@@ -48,7 +46,6 @@ export function AddApplication({ onCreated }: { onCreated: (app: Application) =>
       // Remount the form with the found values.
       setInitial((prev) => ({ ...prev, ...result.fields, ...(mode === 'link' ? { link: url.trim() } : {}) }))
       setFormKey((k) => k + 1)
-      setDeadline(result.deadline)
       const found = Object.keys(result.fields).map((f) => FIELD_LABELS[f]).join(', ')
       setNotice({ tone: 'ok', text: `Filled ${found} from ${SOURCE_LABELS[result.source]}. Give it a look before planting.` })
     } catch (err) {
@@ -121,27 +118,13 @@ export function AddApplication({ onCreated }: { onCreated: (app: Application) =>
         {notice && <p className={notice.tone === 'error' ? 'error' : 'notice'}>{notice.text}</p>}
       </form>
 
-      {deadline && (
-        <label className="autofill__deadline">
-          <input type="checkbox" checked={addDeadline} onChange={(e) => setAddDeadline(e.target.checked)} />
-          Also add deadline: application closes {formatDay(deadline)}
-        </label>
-      )}
-
       <ApplicationForm
         key={formKey}
         initial={initial}
         showStatus
         submitLabel="Plant it 🌱"
-        onSubmit={async (values) => {
-          const created = await api.createApplication(values)
-          if (deadline && addDeadline) {
-            await api.createEvent({ application_id: created.id, type: 'deadline', title: 'Application closes', due_at: deadline })
-            onCreated({ ...created, next_due_at: deadline })
-          } else {
-            onCreated(created)
-          }
-        }}
+        // Postings' "closing dates" are usually just listing expiry, so autofill never adds them as deadlines.
+        onSubmit={async (values) => onCreated(await api.createApplication(values))}
       />
     </>
   )

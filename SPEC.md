@@ -123,7 +123,7 @@ Free extraction runs first, with no AI and no API key needed:
    - **Apple's embedded router data** for `jobs.apple.com` (no JSON-LD there).
    - **schema.org `JobPosting` JSON-LD** embedded in the page (Lever, Workday, many career sites). Workday's `hiringOrganization` is an internal legal entity, so the company comes from the subdomain instead.
    - **Page metadata** as a partial last resort, e.g. Oracle HCM: "Apply for a X job at Y" descriptions, then titles with "Jobs" / "Careers at Y" segments stripped.
-3. Client prefills the form and says which source was used; the user reviews and saves. Nothing is saved automatically. If the posting has a deadline (`validThrough` / `application_deadline`), the user can add it as an event.
+3. Client prefills the form and says which source was used; the user reviews and saves. Nothing is saved automatically. Postings' closing dates (`validThrough` / `application_deadline`) are not added as events: they're usually just listing expiry, and the user has typically already applied.
 4. Server-side fetching refuses private/internal addresses on every redirect hop.
 
 **Claude fallback** (`claude-haiku-5-5`, structured JSON output, effort `low`), only when `ANTHROPIC_API_KEY` is set:
