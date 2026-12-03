@@ -1,8 +1,45 @@
-# applicationtracker
+# Application Tracker 🌱
 
-A cozy job-application tracker. See [SPEC.md](SPEC.md) for the full design.
+A cozy, pixel-art job-application tracker. Each application grows like a crop: a seed when you apply, a sprout at the OA, a seedling at the recruiter screen, and (hopefully) a harvest at the offer. It replaced the spreadsheet I was keeping by hand.
 
-All commands run from the repo root.
+![Applications table](docs/screenshots/applications.png)
+
+## Features
+
+- **Applications**: a sortable, searchable table with column filters. You can change a status inline, and every change is logged to a per-application growth timeline.
+- **Autofill from a job link**: reads Greenhouse, Lever, Workday, Ashby, Apple and any page with schema.org job data for free. It falls back to Claude (Haiku) for pasted job descriptions or pages the free path can't read.
+- **Company logos**: each company's website is guessed from its job link or name, with a letter tile when there's no logo.
+- **Dashboard ("Harvest Report")**: response and interview rates, median reply time, a stage funnel built from status history, and applications per week.
+- **Upcoming ("Bulletin Board")**: OAs, interviews and deadlines as pinned notes, grouped by urgency, with a due-soon count on the tab.
+- **People**: everyone you've reached out to, grouped by company.
+- **Practice**: NeetCode tracking fed by log lines from a Claude coaching chat. It tracks pattern-recognition accuracy by topic, schedules redos, and shows mastery as crop growth.
+- **Phone-friendly**, behind a single gate password.
+
+| Dashboard | Bulletin board |
+|---|---|
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Upcoming](docs/screenshots/upcoming.png) |
+| **Application detail** | **Adding an application** |
+| ![Application detail](docs/screenshots/detail.png) | ![Add application](docs/screenshots/add.png) |
+| **People** | **NeetCode practice** |
+| ![People](docs/screenshots/people.png) | ![Practice](docs/screenshots/practice.png) |
+
+<p align="center"><img src="docs/screenshots/phone.png" alt="Phone layout" width="300"></p>
+
+*Screenshots use made-up sample data.*
+
+## Tech stack
+
+- **Client**: React + TypeScript (Vite), hand-built SVG/HTML charts, no UI or chart libraries.
+- **Server**: a single Express 5 file (`server/server.js`) that serves the API and the built client.
+- **Database**: [Turso](https://turso.tech) (hosted SQLite) via `@libsql/client`, or a local SQLite file in development. The schema is plain `CREATE TABLE IF NOT EXISTS` on startup.
+- **AI**: Claude API (`@anthropic-ai/sdk`, Haiku) for autofill, called only from the server.
+- **Hosting**: Render (Docker), deployed on every push to `main`.
+
+The full design is in [SPEC.md](SPEC.md).
+
+---
+
+All commands below run from the repo root.
 
 ## First-time setup
 
@@ -115,3 +152,6 @@ After that, every push to `main` redeploys. The free plan sleeps after ~15 minut
 
 **Login locally** — set `APP_PASSWORD` in `server/.env` to test the login screen; leave it unset to skip it.
 
+## License
+
+All rights reserved. The code is public to read, but it isn't licensed for reuse.
