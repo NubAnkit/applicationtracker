@@ -18,7 +18,6 @@ interface CompanyGroup {
   key: string
   name: string
   people: Contact[]
-  lastContact: string | null
 }
 
 // The same company may be typed differently ("spotify ", "Spotify"); show the most common
@@ -71,8 +70,7 @@ export function ContactsView() {
         .filter((c) => !q || [c.name, c.company, c.role, c.notes].some((f) => f?.toLowerCase().includes(q)))
         .sort((a, b) => a.name.localeCompare(b.name))
       if (people.length === 0) continue
-      const dates = everyone.map((c) => c.last_contacted_on).filter((d): d is string => !!d).sort()
-      out.push({ key, name: key ? displayName(everyone) : NO_COMPANY, people, lastContact: dates.at(-1) ?? null })
+      out.push({ key, name: key ? displayName(everyone) : NO_COMPANY, people })
     }
     return out.sort((a, b) => (!a.key ? 1 : !b.key ? -1 : a.name.localeCompare(b.name)))
   }, [contacts, search])
@@ -178,7 +176,6 @@ export function ContactsView() {
                             <span className="company-row__count">
                               {g.people.length} {g.people.length === 1 ? 'person' : 'people'}
                             </span>
-                            {g.lastContact && <span className="company-row__meta">Last contact {formatDay(g.lastContact)}</span>}
                             <button
                               className="btn btn--small company-row__add"
                               onClick={(e) => {
