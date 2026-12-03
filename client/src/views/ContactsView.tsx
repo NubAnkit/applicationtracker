@@ -139,6 +139,12 @@ export function ContactsView() {
               <p className="muted empty">Nobody matches that search.</p>
             ) : (
               <table className="crops contacts-table">
+                {/* Fixed widths, so columns don't shift when companies collapse or expand */}
+                <colgroup>
+                  <col />
+                  <col className="contacts-table__last" />
+                  <col className="contacts-table__link" />
+                </colgroup>
                 <thead>
                   <tr>
                     <th>Name</th>

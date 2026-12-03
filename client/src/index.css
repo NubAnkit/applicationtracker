@@ -520,6 +520,18 @@ main {
   margin-left: auto;
 }
 
+.contacts-table {
+  table-layout: fixed;
+}
+
+.contacts-table__last {
+  width: 150px;
+}
+
+.contacts-table__link {
+  width: 120px;
+}
+
 /* Names line up under the company logo, and the Name header lines up with the names */
 .person-row td:first-child,
 .contacts-table th:first-child {
