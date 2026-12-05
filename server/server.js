@@ -110,6 +110,24 @@ async function initSchema() {
   if (!(await columnsOf('applications')).includes('company_domain')) {
     await db.execute('ALTER TABLE applications ADD COLUMN company_domain TEXT');
   }
+
+  await renormalizeSavedLinks();
+}
+
+// Saved links are stored normalized; re-apply the rules when they improve (e.g. LinkedIn job ids),
+// dropping any that turn out to be duplicates.
+async function renormalizeSavedLinks() {
+  const { rows } = await db.execute('SELECT id, url FROM saved_links ORDER BY id');
+  const seen = new Set();
+  for (const { id, url } of rows) {
+    const normalized = normalizeJobUrl(url) ?? url;
+    if (seen.has(normalized)) {
+      await db.execute({ sql: 'DELETE FROM saved_links WHERE id = ?', args: [id] });
+    } else if (normalized !== url) {
+      await db.execute({ sql: 'UPDATE saved_links SET url = ? WHERE id = ?', args: [normalized, id] });
+    }
+    seen.add(normalized);
+  }
 }
 
 const columnsOf = async (table) => (await db.execute(`PRAGMA table_info(${table})`)).rows.map((r) => r.name);
@@ -349,13 +367,25 @@ function fromMetadata(html) {
   const jobAppFor = title.match(/^job application for (.+) at (.+)$/i);
   if (jobAppFor) return { position: jobAppFor[1], company: jobAppFor[2] };
 
+  // "Google hiring Software Engineer II in Palo Alto, CA | LinkedIn"
+  const hiring = title.replace(/\s+[|–—-]\s+linkedin.*$/i, '').match(/^(.+?) hiring (.+?)(?: in (.+))?$/i);
+  if (hiring) return { company: hiring[1], position: hiring[2], location: hiring[3] ?? null };
+
   // "Software Engineer - CoreOS - Jobs - Careers at Apple": drop site segments, take the company from "Careers at X".
   let company = stripSiteSuffix(metaContent(html, 'og:site_name'));
-  const segments = title.split(/\s+[-|–]\s+/).filter((seg) => {
+  if (company && /^linkedin$/i.test(company)) company = null;
+  const segments = title.split(/\s+[-|–—]\s+/).filter((seg) => {
     const careersAt = seg.match(/^careers? (?:at|@) (.+)$/i);
     if (careersAt) company ??= careersAt[1];
-    return !careersAt && !/^(jobs?|careers?|job details|job board)$/i.test(seg);
+    return !careersAt && !/^(jobs?|careers?|job details|job board|linkedin( jobs)?)$/i.test(seg);
   });
+
+  // "Software Engineer II, Early Career at Google — Palo Alto, CA": position at company, then location.
+  const atIndex = company ? -1 : segments.findIndex((seg) => /\s+at\s+\S/.test(seg));
+  if (atIndex >= 0) {
+    const [, position, atCompany] = segments[atIndex].match(/^(.*)\s+at\s+(.+)$/);
+    return { position, company: atCompany, location: segments[atIndex + 1] ?? null };
+  }
   // With no other company hint, "Company - Position" is the common two-part form.
   if (!company && segments.length === 2) return { company: segments[0], position: segments[1] };
   return { company, position: segments.join(' - ') || null };
@@ -834,6 +864,11 @@ function normalizeJobUrl(link) {
       if (/^(utm_|gh_src$|source$|src$|ref$|referrer$|lever-source|trk)/i.test(key)) url.searchParams.delete(key);
     }
     url.hostname = url.hostname.toLowerCase();
+    // LinkedIn links to one job many ways (/jobs/view/123, /jobs/view/title-at-company-123, ?currentJobId=123).
+    if (url.hostname.endsWith('linkedin.com')) {
+      const id = url.pathname.match(/\/jobs\/view\/(?:[^/]*?-)?(\d{6,})/)?.[1] ?? url.searchParams.get('currentJobId');
+      if (id && /^\d+$/.test(id)) return `https://www.linkedin.com/jobs/view/${id}`;
+    }
     return url.href.replace(/\/(?=$|\?)/, '');
   } catch {
     return null;
@@ -1104,4 +1139,4 @@ if (import.meta.main) {
   app.listen(PORT, () => console.log(`Listening on http://localhost:${PORT}`));
 }
 
-export { db };
+export { db, fromMetadata, normalizeJobUrl }; // the two helpers are exported for tests

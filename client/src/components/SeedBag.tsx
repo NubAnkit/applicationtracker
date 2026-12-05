@@ -115,7 +115,10 @@ export function SeedBag({ onApply, onCount, refreshKey }: Props) {
                   )}
                   {' '}↗
                 </a>
-                <span className="seedbag__meta">Saved {formatTimestamp(l.created_at)}</span>
+                <span className="seedbag__meta">
+                  Saved {formatTimestamp(l.created_at)}
+                  {!l.company && !l.position && ' · this site didn’t share details, so fill them in when you apply'}
+                </span>
               </div>
               <button className="btn btn--small btn--primary" onClick={() => onApply(l)}>
                 Applied ✓
