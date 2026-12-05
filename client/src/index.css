@@ -800,6 +800,13 @@ main {
   background: #e6f3d3;
 }
 
+/* Same company and title as something tracked under another link: probably, not certainly, a duplicate. */
+.board-job__badge--maybe {
+  color: #6b4a12;
+  background: #fbefc4;
+  cursor: help;
+}
+
 .board-job--done .board-job__title {
   color: var(--ink-soft);
 }

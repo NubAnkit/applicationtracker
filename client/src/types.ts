@@ -128,6 +128,15 @@ export interface BoardJob {
   skip: 'location' | 'title' | 'match' | null
   saved: boolean
   applied: boolean
+  similar: SimilarJob | null // same company and title already tracked under another link
+}
+
+// A saved link or application that looks like the same job (matched on company and title, not link).
+export interface SimilarJob {
+  kind: 'saved' | 'applied'
+  company: string | null
+  position: string | null
+  url?: string | null
 }
 
 export interface BoardResult {

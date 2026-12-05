@@ -69,7 +69,13 @@ export function SeedBag({ onApply, onCount, refreshKey }: Props) {
       setText('')
       const parts = [`Saved ${r.added} link${r.added === 1 ? '' : 's'}`]
       if (r.skipped) parts.push(`skipped ${r.skipped} already saved or applied to`)
-      setNotice({ tone: 'ok', text: parts.join(', ') + '.' })
+      let message = parts.join(', ') + '.'
+      // Saved anyway, but flagged: the same job may already be tracked under a different link.
+      if (r.similar?.length) {
+        const names = r.similar.map((s) => `${s.company} · ${s.position} (${s.kind === 'applied' ? 'applied' : 'saved'})`).join('; ')
+        message += ` ${r.similar.length === 1 ? 'One looks like' : `${r.similar.length} look like`} a job you already have under another link: ${names}.`
+      }
+      setNotice({ tone: 'ok', text: message })
       if (r.rateLimited) {
         const n = r.rateLimited === 1 ? '1 link' : `${r.rateLimited} links`
         setToast(`LinkedIn is limiting requests, so ${n} saved without company or title. Wait a minute before pasting more.`)

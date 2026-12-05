@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api } from '../api'
 import { relativeDay } from '../format'
-import type { BoardJob, BoardResult } from '../types'
+import type { BoardJob, BoardResult, SimilarJob } from '../types'
 
 const SOURCE_NAMES = { ashby: 'Ashby', greenhouse: 'Greenhouse', lever: 'Lever' }
 const WORKPLACE_LABELS = { remote: 'Remote', hybrid: 'Hybrid', onsite: 'On-site' }
@@ -49,6 +49,17 @@ function ago(iso: string): string {
   if (h < 24) return `${h} hour${h === 1 ? '' : 's'} ago`
   const d = Math.round(h / 24)
   return `${d} day${d === 1 ? '' : 's'} ago`
+}
+
+// "You saved “Software Engineer, Growth (Early Career)” from linkedin.com"
+function similarHint(s: SimilarJob): string {
+  let site = ''
+  try {
+    if (s.url) site = ` from ${new URL(s.url).hostname.replace(/^www\./, '')}`
+  } catch {
+    // Not a full URL: leave the site out.
+  }
+  return `You ${s.kind === 'applied' ? 'applied to' : 'saved'} “${s.position}”${site}. It may be the same job under another link.`
 }
 
 // Paste a company's job board link (Ashby, Greenhouse, Lever) and save the relevant roles to the To Apply list.
@@ -175,7 +186,17 @@ export function JobBoardBrowser({ onSaved }: { onSaved: () => void }) {
         </span>
         {j.relevant ? j.reason && <span className="board-job__reason">{j.reason}</span> : <span className="board-job__reason">{skipLabel(j)}</span>}
       </div>
-      {j.applied ? <span className="board-job__badge">Applied</span> : j.saved && <span className="board-job__badge">Saved</span>}
+      {j.applied ? (
+        <span className="board-job__badge">Applied</span>
+      ) : j.saved ? (
+        <span className="board-job__badge">Saved</span>
+      ) : (
+        j.similar && (
+          <span className="board-job__badge board-job__badge--maybe" title={similarHint(j.similar)}>
+            {j.similar.kind === 'applied' ? 'Maybe applied' : 'Maybe saved'}
+          </span>
+        )
+      )}
     </li>
   )
 

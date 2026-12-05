@@ -922,6 +922,32 @@ function normalizeJobUrl(link) {
   }
 }
 
+// The same job is often posted on several sites (LinkedIn and the company's own board), so a URL match
+// misses it. Company plus title catches most of these; bracketed extras like "(Early Career)" are ignored.
+// It can't be certain (a company may run two roles with one title), so callers present it as a "maybe".
+const companyKey = (company) => String(company ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+const titleKey = (title) =>
+  String(title ?? '').toLowerCase().replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+const jobKey = (company, title) => (companyKey(company) && titleKey(title) ? `${companyKey(company)}|${titleKey(title)}` : null);
+
+// Saved links and applications by company + title, for spotting a job already tracked under another link.
+async function trackedJobsByTitle() {
+  const [savedRows, appRows] = await Promise.all([
+    db.execute('SELECT url, company, position FROM saved_links').then((r) => r.rows),
+    db.execute('SELECT link, company, position FROM applications').then((r) => r.rows),
+  ]);
+  const byKey = new Map();
+  for (const r of appRows) {
+    const key = jobKey(r.company, r.position);
+    if (key) byKey.set(key, { kind: 'applied', company: r.company, position: r.position, url: r.link ?? null });
+  }
+  for (const r of savedRows) {
+    const key = jobKey(r.company, r.position);
+    if (key && !byKey.has(key)) byKey.set(key, { kind: 'saved', company: r.company, position: r.position, url: r.url });
+  }
+  return byKey;
+}
+
 const SAVED_LINKS_PER_PASTE = 25;
 
 app.get('/api/saved-links', async (req, res) => {
@@ -970,13 +996,19 @@ app.post('/api/saved-links', async (req, res) => {
     }),
   );
   const rateLimited = details.filter((d) => d.rateLimited).length;
+  // Still saved, but flagged: these look like jobs already tracked under a different link.
+  const tracked = await trackedJobsByTitle();
+  const similar = details
+    .map((d) => tracked.get(jobKey(d.company, d.position)))
+    .filter(Boolean)
+    .map(({ kind, company, position }) => ({ kind, company, position }));
   for (const [i, u] of fresh.entries()) {
     await db.execute({
       sql: 'INSERT INTO saved_links (url, company, position) VALUES (?, ?, ?) ON CONFLICT(url) DO NOTHING',
       args: [u, details[i].company, details[i].position],
     });
   }
-  res.status(201).json({ added: fresh.length, skipped: urls.length - fresh.length, rateLimited });
+  res.status(201).json({ added: fresh.length, skipped: urls.length - fresh.length, rateLimited, similar });
 });
 
 app.delete('/api/saved-links/:id', async (req, res) => {
@@ -1145,6 +1177,7 @@ app.post('/api/job-board', async (req, res) => {
   const { rows: appRows } = await db.execute('SELECT link FROM applications WHERE link IS NOT NULL');
   const saved = new Set(savedRows.map((r) => r.url));
   const applied = new Set(appRows.map((r) => normalizeJobUrl(r.link)));
+  const tracked = await trackedJobsByTitle();
 
   const withRules = jobs.map((j) => ({ ...j, skip: ruleOut(j, prefs) }));
   let candidates = withRules.filter((j) => !j.skip);
@@ -1173,6 +1206,9 @@ app.post('/api/job-board', async (req, res) => {
     const r = ranking?.get(j.id);
     const relevant = !j.skip && candidateIds.has(j.id) && (ranking ? Boolean(r?.relevant) : interests.some((t) => j.title.toLowerCase().includes(t)));
     const url = normalizeJobUrl(j.url);
+    const isSaved = saved.has(url);
+    const isApplied = applied.has(url);
+    const similar = isSaved || isApplied ? null : (tracked.get(jobKey(company, j.title)) ?? null);
     return {
       id: j.id,
       title: j.title,
@@ -1186,8 +1222,9 @@ app.post('/api/job-board', async (req, res) => {
       score: r?.score ?? null,
       reason: r?.reason ?? null,
       skip: j.skip ?? (relevant ? null : 'match'),
-      saved: saved.has(url),
-      applied: applied.has(url),
+      saved: isSaved,
+      applied: isApplied,
+      similar,
     };
   });
   out.sort((a, b) => Number(b.relevant) - Number(a.relevant) || (b.score ?? 0) - (a.score ?? 0) || (b.posted ?? '').localeCompare(a.posted ?? ''));

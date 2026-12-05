@@ -12,6 +12,7 @@ import type {
   PracticeProblem,
   SavedLink,
   Settings,
+  SimilarJob,
 } from './types'
 
 export const AUTH_REQUIRED_EVENT = 'auth-required'
@@ -60,7 +61,7 @@ export const api = {
 
   listSavedLinks: () => request<SavedLink[]>('/saved-links'),
   saveLinks: (text: string) =>
-    request<{ added: number; skipped: number; rateLimited: number }>('/saved-links', send('POST', { text })),
+    request<{ added: number; skipped: number; rateLimited: number; similar: SimilarJob[] }>('/saved-links', send('POST', { text })),
   saveLinkList: (links: { url: string; company: string; position: string }[]) =>
     request<{ added: number; skipped: number }>('/saved-links', send('POST', { links })),
   browseBoard: (url: string) => request<BoardResult>('/job-board', send('POST', { url })),
