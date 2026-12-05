@@ -65,6 +65,14 @@ export function JobBoardBrowser({ onSaved }: { onSaved: () => void }) {
     }
   }
 
+  // Drop the ticked roles from these results (not saved anywhere; browsing again brings them back).
+  function removePicked() {
+    if (!result) return
+    setResult({ ...result, jobs: result.jobs.filter((j) => !picked.has(j.id)) })
+    setPicked(new Set())
+    setSavedNote(null)
+  }
+
   const relevant = result?.jobs.filter((j) => j.relevant) ?? []
   const others = result?.jobs.filter((j) => !j.relevant) ?? []
 
@@ -118,9 +126,14 @@ export function JobBoardBrowser({ onSaved }: { onSaved: () => void }) {
               <strong>{result.company}</strong>: <strong>{relevant.length}</strong> relevant of {result.total} roles
               <span className="muted"> · {result.ranked === 'claude' ? 'ranked by Claude' : 'matched by keywords'} · via {SOURCE_NAMES[result.source]}</span>
             </span>
-            <button className="btn btn--small btn--primary" disabled={picked.size === 0 || saving} onClick={savePicked}>
-              {saving ? 'Saving…' : `Save selected${picked.size ? ` (${picked.size})` : ''}`}
-            </button>
+            <span className="board__actions">
+              <button className="btn btn--small" disabled={picked.size === 0 || saving} onClick={removePicked}>
+                {`Remove selected${picked.size ? ` (${picked.size})` : ''}`}
+              </button>
+              <button className="btn btn--small btn--primary" disabled={picked.size === 0 || saving} onClick={savePicked}>
+                {saving ? 'Saving…' : `Save selected${picked.size ? ` (${picked.size})` : ''}`}
+              </button>
+            </span>
           </div>
           {result.note && <p className="error">{result.note}</p>}
           {savedNote && <p className="notice">{savedNote}</p>}

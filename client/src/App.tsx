@@ -148,8 +148,8 @@ function App() {
             className="usage-footer"
             title="Estimated from the tokens this app has used since usage tracking began. Your Anthropic Console shows the actual bill."
           >
-            Claude usage: {formatUsd(usage.month)} this month · {formatUsd(usage.total)} total ({usage.calls}{' '}
-            {usage.calls === 1 ? 'call' : 'calls'})
+            Claude usage: <strong>{formatUsd(usage.month)}</strong> this month · <strong>{formatUsd(usage.total)}</strong> total (
+            {usage.calls} {usage.calls === 1 ? 'call' : 'calls'})
           </footer>
         )}
 
