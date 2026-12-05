@@ -3,6 +3,7 @@ import { api } from '../api'
 import { formatTimestamp } from '../format'
 import type { SavedLink } from '../types'
 import { CompanyLogo } from './CompanyLogo'
+import { JobBoardBrowser } from './JobBoardBrowser'
 
 interface Props {
   onApply: (link: SavedLink) => void
@@ -130,6 +131,8 @@ export function SeedBag({ onApply, onCount, refreshKey }: Props) {
           ))}
         </ul>
       )}
+
+      <JobBoardBrowser onSaved={load} />
     </>
   )
 }

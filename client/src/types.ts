@@ -83,6 +83,10 @@ export interface PracticeAttempt {
 export interface Settings {
   default_position: string | null
   default_account_email: string | null
+  // Job board matching (comma-separated)
+  interest_keywords: string | null
+  exclude_keywords: string | null
+  target_locations: string | null
 }
 
 export interface Contact {
@@ -106,5 +110,32 @@ export interface SavedLink {
   company: string | null
   position: string | null
   created_at: string
+}
+
+// One role from a company's job board, with why it was or wasn't picked.
+export interface BoardJob {
+  id: string
+  title: string
+  team: string | null
+  location: string | null
+  workplace: 'remote' | 'hybrid' | 'onsite' | null
+  posted: string | null
+  type: string | null
+  url: string
+  relevant: boolean
+  score: number | null
+  reason: string | null
+  skip: 'location' | 'title' | 'match' | null
+  saved: boolean
+  applied: boolean
+}
+
+export interface BoardResult {
+  company: string
+  source: 'ashby' | 'greenhouse' | 'lever'
+  total: number
+  ranked: 'claude' | 'keywords'
+  note: string | null
+  jobs: BoardJob[]
 }
 

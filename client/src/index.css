@@ -203,6 +203,17 @@ main {
   box-shadow: 0 2px 0 0 #8f3424;
 }
 
+/* ---------- Usage footnote ---------- */
+
+.usage-footer {
+  margin-top: 36px;
+  font-size: var(--text-xs);
+  text-align: center;
+  color: var(--parchment);
+  text-shadow: 1px 1px 0 var(--leaf-dark);
+  opacity: 0.85;
+}
+
 /* ---------- Account bar ---------- */
 
 .app {
@@ -672,6 +683,111 @@ main {
 
 .seedbag__item .btn {
   flex-shrink: 0;
+}
+
+/* ---------- Job board browser ---------- */
+
+.board {
+  margin-top: 28px;
+  padding-top: 18px;
+  border-top: 2px solid var(--parchment-dark);
+}
+
+.board h3,
+.settings__section {
+  margin: 0 0 10px;
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+
+.settings__section {
+  margin-top: 22px;
+}
+
+.board__results {
+  margin-top: 16px;
+}
+
+.board__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 8px;
+}
+
+.board__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.board-job {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 9px 4px;
+  border-bottom: 1px solid var(--parchment-dark);
+}
+
+.board-job input[type='checkbox'] {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  accent-color: var(--leaf);
+}
+
+.board-job__main {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 2px;
+  min-width: 0;
+}
+
+.board-job__title {
+  font-weight: 700;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.board-job__title:hover {
+  text-decoration: underline;
+}
+
+.board-job__meta {
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
+.board-job__reason {
+  font-size: var(--text-sm);
+  font-style: italic;
+  color: var(--ink-soft);
+}
+
+.board-job__badge {
+  flex-shrink: 0;
+  padding: 0 8px;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--leaf-dark);
+  background: #e6f3d3;
+}
+
+.board-job--done .board-job__title {
+  color: var(--ink-soft);
+}
+
+.board__others {
+  margin-top: 12px;
+}
+
+.board__others summary {
+  font-weight: 700;
+  color: var(--ink-soft);
+  cursor: pointer;
 }
 
 /* ---------- Company logos ---------- */

@@ -3,6 +3,7 @@ import type {
   Application,
   ApplicationInput,
   AutofillResult,
+  BoardResult,
   Contact,
   ContactInput,
   EventInput,
@@ -59,6 +60,9 @@ export const api = {
 
   listSavedLinks: () => request<SavedLink[]>('/saved-links'),
   saveLinks: (text: string) => request<{ added: number; skipped: number }>('/saved-links', send('POST', { text })),
+  saveLinkList: (links: { url: string; company: string; position: string }[]) =>
+    request<{ added: number; skipped: number }>('/saved-links', send('POST', { links })),
+  browseBoard: (url: string) => request<BoardResult>('/job-board', send('POST', { url })),
   deleteSavedLink: (id: number) => request<void>(`/saved-links/${id}`, { method: 'DELETE' }),
 
   listContacts: () => request<Contact[]>('/contacts'),
@@ -72,6 +76,7 @@ export const api = {
     request<PracticeAttempt>(`/practice/attempts/${id}`, send('PATCH', data)),
   deleteAttempt: (id: number) => request<void>(`/practice/attempts/${id}`, { method: 'DELETE' }),
 
+  usage: () => request<{ month_usd: number; month_calls: number; total_usd: number; total_calls: number; since: string | null }>('/usage'),
   features: () => request<{ claude: boolean }>('/features'),
   autofill: (input: { url: string } | { text: string }) => request<AutofillResult>('/autofill', send('POST', input)),
 }

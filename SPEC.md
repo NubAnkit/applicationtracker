@@ -61,7 +61,8 @@ Stages are editable later; start with these. Each has a crop-growth metaphor use
 ## Data model
 
 ```
-settings       id (always 1), default_position, default_account_email
+settings       id (always 1), default_position, default_account_email,
+               interest_keywords, exclude_keywords, target_locations (job board matching, comma-separated)
 applications   id, company, company_domain (logo website override), position, location, work_mode (remote|hybrid|onsite),
                link, status, applied_date, notes, account_email,
                created_at, updated_at
@@ -76,6 +77,7 @@ contacts       id, company (required for new contacts), name, role, link (URL or
                last_contacted_on, notes, created_at, updated_at
                (older databases also have unused relationship, channel, status,
                follow_up_on, application_id columns)
+api_usage      id, created_at, feature (autofill|job-board), model, input_tokens, output_tokens, cost_usd
 ```
 
 - The application form has no work mode or account email fields. `work_mode` is still saved when autofill detects it (it drives the Remote/Hybrid tag and the Location filter); `account_email` is no longer shown or edited.
@@ -99,7 +101,8 @@ PATCH  /api/events/:id
 DELETE /api/events/:id
 
 GET    /api/saved-links
-POST   /api/saved-links                { text }  →  { added, skipped }  (links found in the text)
+POST   /api/saved-links                { text } | { links: [{ url, company, position }] }  →  { added, skipped }
+POST   /api/job-board                  { url }  →  { company, source, total, ranked: claude|keywords, note, jobs }
 DELETE /api/saved-links/:id
 
 GET    /api/contacts
@@ -115,6 +118,7 @@ DELETE /api/practice/attempts/:id      (removes the problem when no attempts rem
 GET    /api/logo?domain=…           company favicon (Google's favicon service, cached in memory; 404 when none)
 
 POST   /api/autofill    { url } | { text }  →  suggested fields
+GET    /api/usage       { month_usd, month_calls, total_usd, total_calls, since }  (estimated Claude spend)
 POST   /api/login, /api/logout          (password gate, before deploy)
 ```
 
@@ -136,6 +140,7 @@ Free extraction runs first, with no AI and no API key needed:
 - **Link fallback:** if the free path only got a partial result (page-title source, or missing company/position) and the page has readable text, the stripped page text goes to Claude. JS-rendered shells (e.g. Oracle) have no text, so they stay on the free result. If Claude says the page isn't a job posting, title guesses are dropped.
 - Page text is untrusted: the system prompt tells Claude to treat it as data only.
 - `GET /api/features` reports `{ claude: boolean }` so the client only shows the paste tab when a key is configured.
+- **Usage tracking:** every Claude response's token usage is recorded in `api_usage` with an estimated cost (Haiku 5.5: $0.10 / $0.50 per million input/output tokens; $0.50 / $2.50 above 100K-token prompts). A small footnote below every view shows "Claude usage: $X this month · $Y total (N calls)", refreshed on tab switch. It's an estimate from tracking onward; the Anthropic Console is the real bill.
 
 ## Auth
 
@@ -143,12 +148,13 @@ A single shared password (`APP_PASSWORD`). `POST /api/login` sets a signed (HMAC
 
 Locally, leaving `APP_PASSWORD` unset disables the gate. In production (`NODE_ENV=production`, set by the Dockerfile) the server refuses to start without `APP_PASSWORD`, `SESSION_SECRET`, and `TURSO_DATABASE_URL`.
 
-**Settings:** `GET/PATCH /api/settings` holds the default position prefilled on new applications (one row; a `default_account_email` column remains but is no longer used). Per-person profiles existed briefly and were removed; a startup migration converts a profiles-format database back (keeps the first profile's settings, drops `users` and `user_id`, restores globally unique practice problem names).
+**Settings:** `GET/PATCH /api/settings` holds the default position prefilled on new applications and the job board matching terms (roles you want, titles to skip, locations) (one row; a `default_account_email` column remains but is no longer used). Per-person profiles existed briefly and were removed; a startup migration converts a profiles-format database back (keeps the first profile's settings, drops `users` and `user_id`, restores globally unique practice problem names).
 
 ## Views (in build priority)
 
 1. **Table** — columns: Company, Position, Location, Status, Applied, Next Deadline, Link. Inline status change, sortable headers, search. Filterable columns (Status, Location → work mode) have a funnel icon in the header that turns gold with a count when active; active filters also show as removable chips above the table. Row click opens a detail panel (notes, status timeline, events). "+ Add Application" opens URL autofill or manual entry. On phones, rows become stacked cards.
    - **To Apply** (second plaque tab beside "Your Fields", with a count): paste job links to apply to later, one or many at once. Links are normalized (tracking params, fragment, trailing slash removed; LinkedIn links reduced to their job id, and stored links re-normalized on startup) and deduplicated against saved links and existing applications; company/title come from the free autofill path only (never Claude). Each link has Open, **Applied ✓** (opens the add form with the link prefilled and autofilled), and ✕. Creating an application whose link matches a saved one removes it from the list, server side.
+   - **Browse a company's job board** (below the saved list): paste an Ashby, Greenhouse, or Lever board link; the server reads every role from the board's official public API (`api.ashbyhq.com/posting-api/job-board/{slug}`, `boards-api.greenhouse.io/v1/boards/{slug}/jobs`, `api.lever.co/v0/postings/{slug}`). Keyword rules run first using Settings → Job board matching: roles outside the target locations ("Remote" means US remote; Ashby's `workplaceType` is trusted over `isRemote`) or with an excluded title term are ruled out. Up to 80 remaining roles go to Claude (`claude-haiku-5-5`, structured output) with the interests for a relevant flag, a 1–5 score, and a short reason; without a key, or if Claude fails, interest keywords decide and a note says so. Results list relevant roles by score (checkbox, title link, team · location with the matched location shown first, workplace tag, posted date, reason, Saved/Applied badges) and fold the rest under "Show the other N roles" with why each was skipped. "Save selected" adds the chosen roles to the To Apply list with company and title, no fetching.
 2. **Dashboard** ("Harvest Report") — date-range filter (all / 90 / 30 days) scoping everything; stat tiles (sent, heard back incl. rejections, reached interviews, offers, median reply time, still growing); "How far they got" ranked bars (applications that ever reached each stage, from `status_history`); applications per week (columns by applied date, Monday weeks). Hand-built SVG/HTML, one validated mark color (`--chart-mark`, ≥3:1 on `--paper`), hover/focus tooltips, and a "Show as table" view per chart.
 3. **Upcoming** ("Bulletin Board") — open events as pinned paper notes, grouped Overdue / Today / This week / Later / No date and sorted by due date; each shows company, position, status chip, and a Done checkbox (updates instantly, reverts on failure). Done events fold into a collapsible "Done" list. Clicking a note opens the application detail. A "Pin a reminder" form adds an event to any application. The Upcoming tab shows a badge counting open events due within 3 days (overdue included), refreshed on login and on every tab switch.
 

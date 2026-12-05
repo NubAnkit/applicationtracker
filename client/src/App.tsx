@@ -63,6 +63,16 @@ function App() {
     )
   }, [auth, tab])
 
+  // Estimated Claude spend, shown as a small footnote. Refreshed whenever the tab changes.
+  const [usage, setUsage] = useState<{ month: number; total: number; calls: number } | null>(null)
+  useEffect(() => {
+    if (auth !== 'in') return
+    api.usage().then(
+      (u) => setUsage({ month: u.month_usd, total: u.total_usd, calls: u.total_calls }),
+      () => setUsage(null),
+    )
+  }, [auth, tab])
+
   async function logout() {
     await api.logout().catch(() => null)
     setAuth('out')
@@ -133,6 +143,16 @@ function App() {
           {tab === 'practice' && <PracticeView />}
         </main>
 
+        {usage && (
+          <footer
+            className="usage-footer"
+            title="Estimated from the tokens this app has used since usage tracking began. Your Anthropic Console shows the actual bill."
+          >
+            Claude usage: {formatUsd(usage.month)} this month · {formatUsd(usage.total)} total ({usage.calls}{' '}
+            {usage.calls === 1 ? 'call' : 'calls'})
+          </footer>
+        )}
+
         {showSettings && settings && (
           <Modal title="Settings" onClose={() => setShowSettings(false)}>
             <SettingsForm
@@ -148,6 +168,9 @@ function App() {
     </SettingsContext.Provider>
   )
 }
+
+// Cents for normal amounts, more digits while spend is still tiny.
+const formatUsd = (v: number) => `$${v >= 1 ? v.toFixed(2) : v.toFixed(4)}`
 
 function CropGuide() {
   return (
