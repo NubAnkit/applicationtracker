@@ -963,18 +963,20 @@ app.post('/api/saved-links', async (req, res) => {
       try {
         const { fields } = await autofill(new URL(u), { useClaude: false });
         return { company: fields.company ?? null, position: fields.position ?? null };
-      } catch {
-        return { company: null, position: null }; // unreadable page: keep the link anyway
+      } catch (err) {
+        // Unreadable page: keep the link anyway. LinkedIn answers 429 after a couple of quick requests.
+        return { company: null, position: null, rateLimited: err.message === 'HTTP 429' };
       }
     }),
   );
+  const rateLimited = details.filter((d) => d.rateLimited).length;
   for (const [i, u] of fresh.entries()) {
     await db.execute({
       sql: 'INSERT INTO saved_links (url, company, position) VALUES (?, ?, ?) ON CONFLICT(url) DO NOTHING',
       args: [u, details[i].company, details[i].position],
     });
   }
-  res.status(201).json({ added: fresh.length, skipped: urls.length - fresh.length });
+  res.status(201).json({ added: fresh.length, skipped: urls.length - fresh.length, rateLimited });
 });
 
 app.delete('/api/saved-links/:id', async (req, res) => {

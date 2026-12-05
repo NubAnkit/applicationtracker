@@ -25,6 +25,14 @@ export function SeedBag({ onApply, onCount, refreshKey }: Props) {
   const [text, setText] = useState('')
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
+  const [toast, setToast] = useState<string | null>(null)
+
+  // The toast clears itself after a few seconds.
+  useEffect(() => {
+    if (!toast) return
+    const timer = setTimeout(() => setToast(null), 8000)
+    return () => clearTimeout(timer)
+  }, [toast])
 
   const load = () =>
     api.listSavedLinks().then(
@@ -62,6 +70,10 @@ export function SeedBag({ onApply, onCount, refreshKey }: Props) {
       const parts = [`Saved ${r.added} link${r.added === 1 ? '' : 's'}`]
       if (r.skipped) parts.push(`skipped ${r.skipped} already saved or applied to`)
       setNotice({ tone: 'ok', text: parts.join(', ') + '.' })
+      if (r.rateLimited) {
+        const n = r.rateLimited === 1 ? '1 link' : `${r.rateLimited} links`
+        setToast(`LinkedIn is limiting requests, so ${n} saved without company or title. Wait a minute before pasting more.`)
+      }
     } catch (err) {
       setNotice({ tone: 'error', text: (err as Error).message })
     } finally {
@@ -97,6 +109,9 @@ export function SeedBag({ onApply, onCount, refreshKey }: Props) {
           {saving ? 'Saving…' : 'Save for later'}
         </button>
       </form>
+      <p className="seedbag__hint muted">
+        Note: LinkedIn only lets about two links through at a time. Paste LinkedIn links a couple at a time, a minute apart, so they keep their company and title.
+      </p>
       {notice && <p className={notice.tone === 'error' ? 'error' : 'notice'}>{notice.text}</p>}
 
       {links.length > 0 && (
@@ -133,6 +148,15 @@ export function SeedBag({ onApply, onCount, refreshKey }: Props) {
       )}
 
       <JobBoardBrowser onSaved={load} />
+
+      {toast && (
+        <div className="toast" role="status">
+          <span>{toast}</span>
+          <button className="btn btn--icon btn--small" onClick={() => setToast(null)} aria-label="Dismiss">
+            ✕
+          </button>
+        </div>
+      )}
     </>
   )
 }

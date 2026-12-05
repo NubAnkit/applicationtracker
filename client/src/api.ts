@@ -59,7 +59,8 @@ export const api = {
   deleteEvent: (id: number) => request<void>(`/events/${id}`, { method: 'DELETE' }),
 
   listSavedLinks: () => request<SavedLink[]>('/saved-links'),
-  saveLinks: (text: string) => request<{ added: number; skipped: number }>('/saved-links', send('POST', { text })),
+  saveLinks: (text: string) =>
+    request<{ added: number; skipped: number; rateLimited: number }>('/saved-links', send('POST', { text })),
   saveLinkList: (links: { url: string; company: string; position: string }[]) =>
     request<{ added: number; skipped: number }>('/saved-links', send('POST', { links })),
   browseBoard: (url: string) => request<BoardResult>('/job-board', send('POST', { url })),
