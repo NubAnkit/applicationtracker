@@ -98,3 +98,13 @@ export interface Contact {
 }
 
 export type ContactInput = Partial<Omit<Contact, 'id' | 'created_at' | 'updated_at'>>
+
+// A posting saved to apply to later (the Seed Bag).
+export interface SavedLink {
+  id: number
+  url: string
+  company: string | null
+  position: string | null
+  created_at: string
+}
+

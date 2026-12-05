@@ -71,6 +71,7 @@ events         id, application_id, type (oa|interview|deadline|other), title,
 practice_problems  id, name (unique, case-insensitive), topic, created_at
 practice_attempts  id, problem_id, attempted_on, guessed_pattern, actual_pattern,
                    result (alone|hints|solution), hints, guess_correct (1/0/null), takeaway
+saved_links    id, url (normalized, unique), company, position, created_at
 contacts       id, company (required for new contacts), name, role, link (URL or email),
                last_contacted_on, notes, created_at, updated_at
                (older databases also have unused relationship, channel, status,
@@ -96,6 +97,10 @@ GET    /api/events                      (optionally ?application_id=)
 POST   /api/events
 PATCH  /api/events/:id
 DELETE /api/events/:id
+
+GET    /api/saved-links
+POST   /api/saved-links                { text }  →  { added, skipped }  (links found in the text)
+DELETE /api/saved-links/:id
 
 GET    /api/contacts
 POST   /api/contacts
@@ -143,6 +148,7 @@ Locally, leaving `APP_PASSWORD` unset disables the gate. In production (`NODE_EN
 ## Views (in build priority)
 
 1. **Table** — columns: Company, Position, Location, Status, Applied, Next Deadline, Link. Inline status change, sortable headers, search. Filterable columns (Status, Location → work mode) have a funnel icon in the header that turns gold with a count when active; active filters also show as removable chips above the table. Row click opens a detail panel (notes, status timeline, events). "+ Add Application" opens URL autofill or manual entry. On phones, rows become stacked cards.
+   - **To Apply** (second plaque tab beside "Your Fields", with a count): paste job links to apply to later, one or many at once. Links are normalized (tracking params, fragment, trailing slash removed) and deduplicated against saved links and existing applications; company/title come from the free autofill path only (never Claude). Each link has Open, **Applied ✓** (opens the add form with the link prefilled and autofilled), and ✕. Creating an application whose link matches a saved one removes it from the list, server side.
 2. **Dashboard** ("Harvest Report") — date-range filter (all / 90 / 30 days) scoping everything; stat tiles (sent, heard back incl. rejections, reached interviews, offers, median reply time, still growing); "How far they got" ranked bars (applications that ever reached each stage, from `status_history`); applications per week (columns by applied date, Monday weeks). Hand-built SVG/HTML, one validated mark color (`--chart-mark`, ≥3:1 on `--paper`), hover/focus tooltips, and a "Show as table" view per chart.
 3. **Upcoming** ("Bulletin Board") — open events as pinned paper notes, grouped Overdue / Today / This week / Later / No date and sorted by due date; each shows company, position, status chip, and a Done checkbox (updates instantly, reverts on failure). Done events fold into a collapsible "Done" list. Clicking a note opens the application detail. A "Pin a reminder" form adds an event to any application. The Upcoming tab shows a badge counting open events due within 3 days (overdue included), refreshed on login and on every tab switch.
 

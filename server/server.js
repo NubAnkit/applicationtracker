@@ -85,6 +85,13 @@ async function initSchema() {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     )`,
     'CREATE INDEX IF NOT EXISTS idx_attempts_problem ON practice_attempts(problem_id)',
+    `CREATE TABLE IF NOT EXISTS saved_links (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      url TEXT NOT NULL UNIQUE,
+      company TEXT,
+      position TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`,
     `CREATE TABLE IF NOT EXISTS contacts (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
@@ -382,7 +389,8 @@ function fromApple(url, html) {
 // Drops empty fields so the client only overwrites what was found.
 const compact = (fields) => Object.fromEntries(Object.entries(fields).filter(([, v]) => v));
 
-async function autofill(url) {
+// useClaude: false keeps it free (saving links to apply to later never spends credits).
+async function autofill(url, { useClaude = true } = {}) {
   let result = await fromGreenhouse(url);
   let html = null;
   if (!result) {
@@ -395,7 +403,7 @@ async function autofill(url) {
   // JS-rendered pages (e.g. Oracle) return an empty shell, so Claude would have nothing to read.
   const incomplete = result.source === 'page-title' || !result.fields.company || !result.fields.position;
   const text = html && htmlToText(html);
-  if (claude && incomplete && text?.length >= MIN_PAGE_TEXT) {
+  if (useClaude && claude && incomplete && text?.length >= MIN_PAGE_TEXT) {
     const ai = await extractWithClaude(text, url.href);
     if (ai.fields.company || ai.fields.position) {
       return { source: 'claude', fields: { ...result.fields, ...ai.fields }, deadline: ai.deadline ?? result.deadline };
@@ -703,6 +711,9 @@ app.post('/api/applications', async (req, res) => {
     });
     const id = Number(result.lastInsertRowid);
     await tx.execute({ sql: 'INSERT INTO status_history (application_id, status) VALUES (?, ?)', args: [id, data.status] });
+    // Applying to a saved link takes it out of the Seed Bag.
+    const savedUrl = normalizeJobUrl(data.link);
+    if (savedUrl) await tx.execute({ sql: 'DELETE FROM saved_links WHERE url = ?', args: [savedUrl] });
     await tx.commit();
     const { rows } = await db.execute({ sql: `${APPLICATION_SELECT} WHERE a.id = ?`, args: [id] });
     res.status(201).json(rows[0]);
@@ -806,6 +817,69 @@ app.patch('/api/events/:id', async (req, res) => {
 
 app.delete('/api/events/:id', async (req, res) => {
   const result = await db.execute({ sql: 'DELETE FROM events WHERE id = ?', args: [Number(req.params.id)] });
+  if (result.rowsAffected === 0) return res.status(404).json({ error: 'Not found' });
+  res.status(204).end();
+});
+
+// Saved links ("Seed Bag"): postings to apply to later
+
+// The same posting can be linked with tracking params, a fragment, or a trailing slash; compare without them.
+function normalizeJobUrl(link) {
+  if (!link) return null;
+  try {
+    const url = new URL(/^https?:\/\//i.test(link) ? link : `https://${link}`);
+    if (!['http:', 'https:'].includes(url.protocol)) return null;
+    url.hash = '';
+    for (const key of [...url.searchParams.keys()]) {
+      if (/^(utm_|gh_src$|source$|src$|ref$|referrer$|lever-source|trk)/i.test(key)) url.searchParams.delete(key);
+    }
+    url.hostname = url.hostname.toLowerCase();
+    return url.href.replace(/\/(?=$|\?)/, '');
+  } catch {
+    return null;
+  }
+}
+
+const SAVED_LINKS_PER_PASTE = 25;
+
+app.get('/api/saved-links', async (req, res) => {
+  const { rows } = await db.execute('SELECT * FROM saved_links ORDER BY created_at DESC, id DESC');
+  res.json(rows);
+});
+
+// Accepts pasted text with one or more links; saves the new ones and reads company/title for free.
+app.post('/api/saved-links', async (req, res) => {
+  const found = String(req.body?.text ?? '').match(/https?:\/\/[^\s<>"']+/gi) ?? [];
+  const urls = [...new Set(found.map(normalizeJobUrl).filter(Boolean))].slice(0, SAVED_LINKS_PER_PASTE);
+  if (urls.length === 0) return res.status(400).json({ error: 'Paste at least one job link starting with https://' });
+
+  // Skip links already saved or already applied to.
+  const { rows: savedRows } = await db.execute('SELECT url FROM saved_links');
+  const { rows: appRows } = await db.execute('SELECT link FROM applications WHERE link IS NOT NULL');
+  const known = new Set([...savedRows.map((r) => r.url), ...appRows.map((r) => normalizeJobUrl(r.link))]);
+  const fresh = urls.filter((u) => !known.has(u));
+
+  const details = await Promise.all(
+    fresh.map(async (u) => {
+      try {
+        const { fields } = await autofill(new URL(u), { useClaude: false });
+        return { company: fields.company ?? null, position: fields.position ?? null };
+      } catch {
+        return { company: null, position: null }; // unreadable page: keep the link anyway
+      }
+    }),
+  );
+  for (const [i, u] of fresh.entries()) {
+    await db.execute({
+      sql: 'INSERT INTO saved_links (url, company, position) VALUES (?, ?, ?) ON CONFLICT(url) DO NOTHING',
+      args: [u, details[i].company, details[i].position],
+    });
+  }
+  res.status(201).json({ added: fresh.length, skipped: urls.length - fresh.length });
+});
+
+app.delete('/api/saved-links/:id', async (req, res) => {
+  const result = await db.execute({ sql: 'DELETE FROM saved_links WHERE id = ?', args: [Number(req.params.id)] });
   if (result.rowsAffected === 0) return res.status(404).json({ error: 'Not found' });
   res.status(204).end();
 });

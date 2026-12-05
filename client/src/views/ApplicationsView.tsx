@@ -8,11 +8,12 @@ import { DueLabel } from '../components/DueLabel'
 import { FilterMenu, type FilterOption } from '../components/FilterMenu'
 import { Modal } from '../components/Modal'
 import { Panel } from '../components/Panel'
+import { SeedBag } from '../components/SeedBag'
 import { PixelGlyph } from '../components/PixelGlyph'
 import { StatusSelect } from '../components/StatusSelect'
 import { formatDay } from '../format'
 import { STAGES, STAGE_BY_KEY, type StageKey } from '../stages'
-import { WORK_MODES, type Application, type WorkMode } from '../types'
+import { WORK_MODES, type Application, type SavedLink, type WorkMode } from '../types'
 
 type SortKey = 'company' | 'position' | 'status' | 'applied_date' | 'next_due_at'
 
@@ -60,7 +61,11 @@ export function ApplicationsView() {
   const [modes, setModes] = useState<WorkMode[]>([])
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'applied_date', dir: -1 })
   const [selectedId, setSelectedId] = useState<number | null>(null)
-  const [adding, setAdding] = useState(false)
+  // null: closed; start: opened from a saved link ("Applied ✓" on the To Apply tab)
+  const [adding, setAdding] = useState<{ start?: SavedLink } | null>(null)
+  const [view, setView] = useState<'fields' | 'todo'>('fields')
+  const [toApplyCount, setToApplyCount] = useState(0)
+  const [seedBagKey, setSeedBagKey] = useState(0)
 
   const load = () =>
     api.listApplications().then(
@@ -74,6 +79,10 @@ export function ApplicationsView() {
   useEffect(() => {
     load().finally(() => setLoading(false))
   }, [])
+
+  useEffect(() => {
+    api.listSavedLinks().then((links) => setToApplyCount(links.length), () => setToApplyCount(0))
+  }, [seedBagKey])
 
   const replaceApp = (updated: Application) => setApps((list) => list.map((a) => (a.id === updated.id ? updated : a)))
 
@@ -130,167 +139,182 @@ export function ApplicationsView() {
   return (
     <>
       <Panel
-        title="Your Fields"
+        tabs={[
+          { key: 'fields', label: 'Your Fields' },
+          { key: 'todo', label: `To Apply${toApplyCount ? ` (${toApplyCount})` : ''}` },
+        ]}
+        activeTab={view}
+        onTabChange={(key) => setView(key as typeof view)}
         actions={
-          <button className="btn btn--primary" onClick={() => setAdding(true)}>
-            + Plant application
-          </button>
+          view === 'fields' && (
+            <button className="btn btn--primary" onClick={() => setAdding({})}>
+              + Plant application
+            </button>
+          )
         }
       >
-        {apps.length > 0 && (
-          <p className="field-summary">
-            <strong>{apps.length}</strong> planted · <strong>{growing}</strong> growing · <strong>{harvested}</strong> harvested
-          </p>
-        )}
-
-        <div className="toolbar">
-          <input
-            type="search"
-            className="input toolbar__search"
-            placeholder="Search company, position, location…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            aria-label="Search"
-          />
-          <div className="toolbar__mobile">
-            {statusFilter({ showLabel: true })}
-            {modeFilter({ showLabel: true })}
-          </div>
-          <div className="toolbar__mobile">
-            <select
-              className="input"
-              value={sort.key}
-              onChange={(e) => setSort((s) => ({ ...s, key: e.target.value as SortKey }))}
-              aria-label="Sort by"
-            >
-              {SORT_OPTIONS.map((o) => (
-                <option key={o.key} value={o.key}>
-                  Sort: {o.label}
-                </option>
-              ))}
-            </select>
-            <button
-              className="btn btn--icon"
-              onClick={() => setSort((s) => ({ ...s, dir: s.dir === 1 ? -1 : 1 }))}
-              aria-label={sort.dir === 1 ? 'Sorted ascending' : 'Sorted descending'}
-            >
-              <PixelGlyph glyph={sort.dir === 1 ? 'arrowUp' : 'arrowDown'} scale={3} />
-            </button>
-          </div>
-        </div>
-
-        {filtered && (
-          <div className="active-filters">
-            <span className="muted">
-              Showing {visible.length} of {apps.length}:
-            </span>
-            {search.trim() && (
-              <button className="active-filters__chip" onClick={() => setSearch('')} aria-label={`Remove search "${search.trim()}"`}>
-                “{search.trim()}” ✕
-              </button>
-            )}
-            {statusShortcut ? (
-              <button className="active-filters__chip" onClick={() => setStatuses([])} aria-label={`Remove ${statusShortcut.label} filter`}>
-                {statusShortcut.label} ✕
-              </button>
-            ) : (
-              statuses.map((k) => (
-                <button key={k} className="active-filters__chip" onClick={() => setStatuses(statuses.filter((s) => s !== k))} aria-label={`Remove ${STAGE_BY_KEY[k].label} filter`}>
-                  <CropIcon stage={k} size={16} /> {STAGE_BY_KEY[k].label} ✕
-                </button>
-              ))
-            )}
-            {modes.map((k) => (
-              <button key={k} className="active-filters__chip" onClick={() => setModes(modes.filter((m) => m !== k))} aria-label={`Remove ${k} filter`}>
-                {WORK_MODES.find((m) => m.key === k)?.label} ✕
-              </button>
-            ))}
-            <button className="link-button active-filters__clear" onClick={clearFilters}>
-              Clear all
-            </button>
-          </div>
-        )}
-
-        {error && <p className="error">{error}</p>}
-
-        {loading ? (
-          <p className="muted">Loading…</p>
-        ) : apps.length === 0 ? (
-          <div className="empty">
-            <CropIcon stage="wishlist" size={96} />
-            <p className="empty__title">No crops planted yet</p>
-            <p>Add your first application to start growing your field.</p>
-          </div>
-        ) : visible.length === 0 ? (
-          <div className="empty">
-            <p>Nothing matches those filters.</p>
-            <button className="btn" onClick={clearFilters}>
-              Clear filters
-            </button>
-          </div>
+        {view === 'todo' ? (
+          <SeedBag refreshKey={seedBagKey} onCount={setToApplyCount} onApply={(link) => setAdding({ start: link })} />
         ) : (
-          <table className="crops">
-            <thead>
-              <tr>
-                {header('company', 'Company')}
-                {header('position', 'Position')}
-                <th>
-                  <span className="th-inner">
-                    Location
-                    {modeFilter({})}
-                  </span>
-                </th>
-                {header('status', 'Status', statusFilter({}))}
-                {header('applied_date', 'Applied')}
-                {header('next_due_at', 'Next deadline')}
-                <th>
-                  <span className="sr-only">Link</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((a) => (
-                <tr key={a.id} onClick={() => setSelectedId(a.id)}>
-                  <td className="crops__company">
-                    <span className="company-cell">
-                      <CompanyLogo company={a.company} link={a.link} domain={a.company_domain} />
-                      <button className="link-button" onClick={() => setSelectedId(a.id)}>
-                        {a.company}
-                      </button>
-                    </span>
-                  </td>
-                  <td className="crops__position">{a.position}</td>
-                  <td className="crops__location" data-label="Location">
-                    {a.location ?? <span className="muted">—</span>}
-                    {workModeTag(a)}
-                  </td>
-                  <td className="crops__status">
-                    <StatusSelect value={a.status} onChange={(s) => changeStatus(a.id, s).catch((e: Error) => setError(e.message))} />
-                  </td>
-                  <td data-label="Applied">{formatDay(a.applied_date)}</td>
-                  <td data-label="Next deadline">
-                    <DueLabel day={a.next_due_at} />
-                  </td>
-                  <td className="crops__link">
-                    {a.link && (
-                      <a href={a.link} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} aria-label={`Open ${a.company} job posting`}>
-                        Posting ↗
-                      </a>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <>
+            {apps.length > 0 && (
+              <p className="field-summary">
+                <strong>{apps.length}</strong> planted · <strong>{growing}</strong> growing · <strong>{harvested}</strong> harvested
+              </p>
+            )}
+
+            <div className="toolbar">
+              <input
+                type="search"
+                className="input toolbar__search"
+                placeholder="Search company, position, location…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                aria-label="Search"
+              />
+              <div className="toolbar__mobile">
+                {statusFilter({ showLabel: true })}
+                {modeFilter({ showLabel: true })}
+              </div>
+              <div className="toolbar__mobile">
+                <select
+                  className="input"
+                  value={sort.key}
+                  onChange={(e) => setSort((s) => ({ ...s, key: e.target.value as SortKey }))}
+                  aria-label="Sort by"
+                >
+                  {SORT_OPTIONS.map((o) => (
+                    <option key={o.key} value={o.key}>
+                      Sort: {o.label}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  className="btn btn--icon"
+                  onClick={() => setSort((s) => ({ ...s, dir: s.dir === 1 ? -1 : 1 }))}
+                  aria-label={sort.dir === 1 ? 'Sorted ascending' : 'Sorted descending'}
+                >
+                  <PixelGlyph glyph={sort.dir === 1 ? 'arrowUp' : 'arrowDown'} scale={3} />
+                </button>
+              </div>
+            </div>
+
+            {filtered && (
+              <div className="active-filters">
+                <span className="muted">
+                  Showing {visible.length} of {apps.length}:
+                </span>
+                {search.trim() && (
+                  <button className="active-filters__chip" onClick={() => setSearch('')} aria-label={`Remove search "${search.trim()}"`}>
+                    “{search.trim()}” ✕
+                  </button>
+                )}
+                {statusShortcut ? (
+                  <button className="active-filters__chip" onClick={() => setStatuses([])} aria-label={`Remove ${statusShortcut.label} filter`}>
+                    {statusShortcut.label} ✕
+                  </button>
+                ) : (
+                  statuses.map((k) => (
+                    <button key={k} className="active-filters__chip" onClick={() => setStatuses(statuses.filter((s) => s !== k))} aria-label={`Remove ${STAGE_BY_KEY[k].label} filter`}>
+                      <CropIcon stage={k} size={16} /> {STAGE_BY_KEY[k].label} ✕
+                    </button>
+                  ))
+                )}
+                {modes.map((k) => (
+                  <button key={k} className="active-filters__chip" onClick={() => setModes(modes.filter((m) => m !== k))} aria-label={`Remove ${k} filter`}>
+                    {WORK_MODES.find((m) => m.key === k)?.label} ✕
+                  </button>
+                ))}
+                <button className="link-button active-filters__clear" onClick={clearFilters}>
+                  Clear all
+                </button>
+              </div>
+            )}
+
+            {error && <p className="error">{error}</p>}
+
+            {loading ? (
+              <p className="muted">Loading…</p>
+            ) : apps.length === 0 ? (
+              <div className="empty">
+                <CropIcon stage="wishlist" size={96} />
+                <p className="empty__title">No crops planted yet</p>
+                <p>Add your first application to start growing your field.</p>
+              </div>
+            ) : visible.length === 0 ? (
+              <div className="empty">
+                <p>Nothing matches those filters.</p>
+                <button className="btn" onClick={clearFilters}>
+                  Clear filters
+                </button>
+              </div>
+            ) : (
+              <table className="crops">
+                <thead>
+                  <tr>
+                    {header('company', 'Company')}
+                    {header('position', 'Position')}
+                    <th>
+                      <span className="th-inner">
+                        Location
+                        {modeFilter({})}
+                      </span>
+                    </th>
+                    {header('status', 'Status', statusFilter({}))}
+                    {header('applied_date', 'Applied')}
+                    {header('next_due_at', 'Next deadline')}
+                    <th>
+                      <span className="sr-only">Link</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visible.map((a) => (
+                    <tr key={a.id} onClick={() => setSelectedId(a.id)}>
+                      <td className="crops__company">
+                        <span className="company-cell">
+                          <CompanyLogo company={a.company} link={a.link} domain={a.company_domain} />
+                          <button className="link-button" onClick={() => setSelectedId(a.id)}>
+                            {a.company}
+                          </button>
+                        </span>
+                      </td>
+                      <td className="crops__position">{a.position}</td>
+                      <td className="crops__location" data-label="Location">
+                        {a.location ?? <span className="muted">—</span>}
+                        {workModeTag(a)}
+                      </td>
+                      <td className="crops__status">
+                        <StatusSelect value={a.status} onChange={(s) => changeStatus(a.id, s).catch((e: Error) => setError(e.message))} />
+                      </td>
+                      <td data-label="Applied">{formatDay(a.applied_date)}</td>
+                      <td data-label="Next deadline">
+                        <DueLabel day={a.next_due_at} />
+                      </td>
+                      <td className="crops__link">
+                        {a.link && (
+                          <a href={a.link} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} aria-label={`Open ${a.company} job posting`}>
+                            Posting ↗
+                          </a>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </>
         )}
       </Panel>
 
       {adding && (
-        <Modal title="Plant an application" onClose={() => setAdding(false)}>
+        <Modal title="Plant an application" onClose={() => setAdding(null)}>
           <AddApplication
+            start={adding.start}
             onCreated={(created) => {
               setApps((list) => [created, ...list])
-              setAdding(false)
+              setAdding(null)
+              setSeedBagKey((k) => k + 1) // the server removes a matching saved link
             }}
           />
         </Modal>

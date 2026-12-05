@@ -1,8 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api } from '../api'
 import { todayISO } from '../format'
 import { useSettings } from '../settingsContext'
-import type { Application, ApplicationInput } from '../types'
+import type { Application, ApplicationInput, AutofillResult } from '../types'
 import { ApplicationForm } from './ApplicationForm'
 
 const SOURCE_LABELS = {
@@ -16,43 +16,75 @@ const FIELD_LABELS: Record<string, string> = { company: 'company', position: 'po
 
 type Mode = 'link' | 'text'
 
+interface Props {
+  onCreated: (app: Application) => void
+  // Start from a saved link: prefilled and autofilled as soon as the form opens.
+  start?: { url: string; company?: string | null; position?: string | null }
+}
+
 // Add form with autofill on top: paste a link (free first), or paste a job description (Claude).
-export function AddApplication({ onCreated }: { onCreated: (app: Application) => void }) {
+export function AddApplication({ onCreated, start }: Props) {
   const [mode, setMode] = useState<Mode>('link')
   const [claudeEnabled, setClaudeEnabled] = useState(false)
-  const [url, setUrl] = useState('')
+  const [url, setUrl] = useState(start?.url ?? '')
   const [text, setText] = useState('')
-  const [filling, setFilling] = useState(false)
+  const [filling, setFilling] = useState(Boolean(start?.url))
   const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
   // Prefilled from Settings; autofill replaces the position when it finds one.
   const settings = useSettings()
   const [initial, setInitial] = useState<ApplicationInput>({
     status: 'applied',
     applied_date: todayISO(),
-    position: settings?.default_position ?? undefined,
+    position: start?.position ?? settings?.default_position ?? undefined,
+    ...(start ? { link: start.url, company: start.company ?? undefined } : {}),
   })
   const [formKey, setFormKey] = useState(0)
 
-  useEffect(() => {
-    api.features().then((f) => setClaudeEnabled(f.claude), () => setClaudeEnabled(false))
+  // Shows an autofill result in the form. Only uses state setters, so it never changes.
+  const applyResult = useCallback((result: AutofillResult, link?: string) => {
+    // Remount the form with the found values.
+    setInitial((prev) => ({ ...prev, ...result.fields, ...(link ? { link } : {}) }))
+    setFormKey((k) => k + 1)
+    const found = Object.keys(result.fields).map((f) => FIELD_LABELS[f]).join(', ')
+    setNotice({ tone: 'ok', text: `Filled ${found} from ${SOURCE_LABELS[result.source]}. Give it a look before planting.` })
   }, [])
 
-  async function handleFill(e: FormEvent) {
-    e.preventDefault()
+  async function fill(input: { url: string } | { text: string }) {
     setFilling(true)
     setNotice(null)
     try {
-      const result = await api.autofill(mode === 'link' ? { url: url.trim() } : { text })
-      // Remount the form with the found values.
-      setInitial((prev) => ({ ...prev, ...result.fields, ...(mode === 'link' ? { link: url.trim() } : {}) }))
-      setFormKey((k) => k + 1)
-      const found = Object.keys(result.fields).map((f) => FIELD_LABELS[f]).join(', ')
-      setNotice({ tone: 'ok', text: `Filled ${found} from ${SOURCE_LABELS[result.source]}. Give it a look before planting.` })
+      applyResult(await api.autofill(input), 'url' in input ? input.url : undefined)
     } catch (err) {
       setNotice({ tone: 'error', text: (err as Error).message })
     } finally {
       setFilling(false)
     }
+  }
+
+  useEffect(() => {
+    api.features().then((f) => setClaudeEnabled(f.claude), () => setClaudeEnabled(false))
+  }, [])
+
+  // Opened from a saved link: autofill it straight away ("filling" starts true for this case).
+  const startUrl = start?.url
+  useEffect(() => {
+    if (!startUrl) return
+    let current = true
+    api
+      .autofill({ url: startUrl })
+      .then(
+        (result) => current && applyResult(result, startUrl),
+        (err: Error) => current && setNotice({ tone: 'error', text: err.message }),
+      )
+      .finally(() => current && setFilling(false))
+    return () => {
+      current = false
+    }
+  }, [startUrl, applyResult])
+
+  async function handleFill(e: FormEvent) {
+    e.preventDefault()
+    await fill(mode === 'link' ? { url: url.trim() } : { text })
   }
 
   return (

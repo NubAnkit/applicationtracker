@@ -309,6 +309,38 @@ main {
     inset 0 var(--px) 0 0 var(--wood-light);
 }
 
+/* Plaques that act as tabs, styled like the main tabs: the active one is light parchment */
+.plaque-tabs {
+  display: flex;
+  gap: 8px;
+}
+
+.plaque--tab {
+  border: 0;
+  cursor: pointer;
+}
+
+.plaque--tab:not(.plaque--active):hover {
+  background: var(--wood-light);
+}
+
+.plaque--tab.plaque--active {
+  color: var(--ink);
+  background: var(--parchment);
+  text-shadow: none;
+  box-shadow:
+    0 calc(var(--px) * -1) 0 0 var(--wood-dark),
+    0 var(--px) 0 0 var(--wood-dark),
+    calc(var(--px) * -1) 0 0 0 var(--wood-dark),
+    var(--px) 0 0 0 var(--wood-dark),
+    inset 0 calc(var(--px) * -1) 0 0 var(--parchment-dark);
+}
+
+.seedbag__intro {
+  margin: 0 0 12px;
+  font-size: var(--text-sm);
+}
+
 .panel__actions {
   display: flex;
   gap: 12px;
@@ -574,6 +606,72 @@ main {
   .people-group__add {
     font-size: var(--text-xs);
   }
+}
+
+/* ---------- Seed Bag ---------- */
+
+.seedbag__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.seedbag__form .input {
+  flex: 1 1 320px;
+  width: auto;
+  resize: vertical;
+}
+
+.seedbag__form .notice,
+.seedbag__form + .notice,
+.seedbag__form + .error {
+  margin: 10px 0 0;
+}
+
+.seedbag__list {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.seedbag__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--parchment-dark);
+}
+
+.seedbag__main {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.seedbag__title {
+  overflow: hidden;
+  color: var(--ink);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.seedbag__title span {
+  color: var(--ink-soft);
+}
+
+.seedbag__title:hover {
+  text-decoration: underline;
+}
+
+.seedbag__meta {
+  font-size: var(--text-xs);
+  color: var(--ink-soft);
+}
+
+.seedbag__item .btn {
+  flex-shrink: 0;
 }
 
 /* ---------- Company logos ---------- */

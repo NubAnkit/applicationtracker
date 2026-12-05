@@ -9,6 +9,7 @@ import type {
   HistoryEntry,
   PracticeAttempt,
   PracticeProblem,
+  SavedLink,
   Settings,
 } from './types'
 
@@ -55,6 +56,10 @@ export const api = {
   createEvent: (data: EventInput) => request<AppEvent>('/events', send('POST', data)),
   updateEvent: (id: number, data: EventInput) => request<AppEvent>(`/events/${id}`, send('PATCH', data)),
   deleteEvent: (id: number) => request<void>(`/events/${id}`, { method: 'DELETE' }),
+
+  listSavedLinks: () => request<SavedLink[]>('/saved-links'),
+  saveLinks: (text: string) => request<{ added: number; skipped: number }>('/saved-links', send('POST', { text })),
+  deleteSavedLink: (id: number) => request<void>(`/saved-links/${id}`, { method: 'DELETE' }),
 
   listContacts: () => request<Contact[]>('/contacts'),
   createContact: (data: ContactInput) => request<Contact>('/contacts', send('POST', data)),
