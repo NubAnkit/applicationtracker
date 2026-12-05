@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { api } from '../api'
 import { relativeDay } from '../format'
 import type { BoardJob, BoardResult, SimilarJob } from '../types'
@@ -65,6 +65,7 @@ function similarHint(s: SimilarJob): string {
 // Paste a company's job board link (Ashby, Greenhouse, Lever) and save the relevant roles to the To Apply list.
 export function JobBoardBrowser({ onSaved }: { onSaved: () => void }) {
   const [initial] = useState(loadStored)
+  const urlInput = useRef<HTMLInputElement>(null)
   const [url, setUrl] = useState(initial?.url ?? '')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -100,6 +101,14 @@ export function JobBoardBrowser({ onSaved }: { onSaved: () => void }) {
     setFetchedAt(at)
     setBoardUrl(from)
     store({ url: from, result: next, fetchedAt: at })
+  }
+
+  // Empty the link box and forget the kept link, leaving any results in place.
+  function clearLink() {
+    setUrl('')
+    setBoardUrl('')
+    if (result && fetchedAt) store({ url: '', result, fetchedAt })
+    urlInput.current?.focus()
   }
 
   function clear() {
@@ -204,15 +213,23 @@ export function JobBoardBrowser({ onSaved }: { onSaved: () => void }) {
     <section className="board">
       <h3>Browse a company's job board</h3>
       <form className="seedbag__form" onSubmit={browse}>
-        <input
-          className="input"
-          type="url"
-          required
-          aria-label="Job board link"
-          placeholder="https://jobs.ashbyhq.com/notion · Greenhouse and Lever boards work too"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-        />
+        <span className="board__url">
+          <input
+            ref={urlInput}
+            className="input"
+            type="url"
+            required
+            aria-label="Job board link"
+            placeholder="https://jobs.ashbyhq.com/notion · Greenhouse and Lever boards work too"
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+          />
+          {url && (
+            <button type="button" className="board__url-clear" aria-label="Clear link" title="Clear link" onClick={clearLink}>
+              ✕
+            </button>
+          )}
+        </span>
         <button type="submit" className="btn" disabled={loading}>
           {loading ? 'Reading…' : 'Find roles'}
         </button>

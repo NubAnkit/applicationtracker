@@ -736,6 +736,39 @@ main {
   margin-bottom: 8px;
 }
 
+.board__url {
+  position: relative;
+  flex: 1 1 320px;
+}
+
+.seedbag__form .board__url .input {
+  width: 100%;
+  padding-right: 36px;
+}
+
+.board__url-clear {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  font-size: var(--text-sm);
+  line-height: 1;
+  color: var(--wood-dark);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.board__url-clear:hover,
+.board__url-clear:focus-visible {
+  color: var(--berry);
+}
+
 .board__actions {
   display: flex;
   gap: 8px;
