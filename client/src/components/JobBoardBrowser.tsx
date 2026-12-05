@@ -103,14 +103,6 @@ export function JobBoardBrowser({ onSaved }: { onSaved: () => void }) {
     store({ url: from, result: next, fetchedAt: at })
   }
 
-  // Empty the link box and forget the kept link, leaving any results in place.
-  function clearLink() {
-    setUrl('')
-    setBoardUrl('')
-    if (result && fetchedAt) store({ url: '', result, fetchedAt })
-    urlInput.current?.focus()
-  }
-
   function clear() {
     setResult(null)
     setFetchedAt(null)
@@ -120,6 +112,7 @@ export function JobBoardBrowser({ onSaved }: { onSaved: () => void }) {
     setError(null)
     setUrl('')
     store(null)
+    urlInput.current?.focus()
   }
 
   async function browse(e: FormEvent) {
@@ -224,8 +217,8 @@ export function JobBoardBrowser({ onSaved }: { onSaved: () => void }) {
             value={url}
             onChange={(e) => setUrl(e.target.value)}
           />
-          {url && (
-            <button type="button" className="board__url-clear" aria-label="Clear link" title="Clear link" onClick={clearLink}>
+          {(url || result) && (
+            <button type="button" className="board__url-clear" aria-label="Clear link and results" title="Clear link and results" onClick={clear}>
               ✕
             </button>
           )}
@@ -243,10 +236,7 @@ export function JobBoardBrowser({ onSaved }: { onSaved: () => void }) {
               <strong>{result.company}</strong>: <strong>{relevant.length}</strong> relevant of {result.total} roles
               <span className="muted"> · {result.ranked === 'claude' ? 'ranked by Claude' : 'matched by keywords'} · via {SOURCE_NAMES[result.source]}
                 {fetchedAt && <> · fetched {ago(fetchedAt)}</>}
-              </span>{' '}
-              <button type="button" className="link-button" onClick={clear}>
-                Clear
-              </button>
+              </span>
             </span>
             <span className="board__actions">
               <button className="btn btn--small" disabled={picked.size === 0 || saving} onClick={removePicked}>
