@@ -1194,6 +1194,22 @@ app.post('/api/job-board', async (req, res) => {
   res.json({ company, source: board.kind, total: jobs.length, ranked, note, jobs: out });
 });
 
+// Which of these job links are already saved or applied to. Lets the client refresh the badges on
+// job board results it kept from earlier, without fetching or ranking the board again.
+app.post('/api/job-board/status', async (req, res) => {
+  const urls = Array.isArray(req.body?.urls) ? req.body.urls.filter((u) => typeof u === 'string').slice(0, 2000) : [];
+  const [savedRows, appRows] = await Promise.all([
+    db.execute('SELECT url FROM saved_links').then((r) => r.rows),
+    db.execute("SELECT link FROM applications WHERE link IS NOT NULL AND link != ''").then((r) => r.rows),
+  ]);
+  const saved = new Set(savedRows.map((r) => r.url));
+  const applied = new Set(appRows.map((r) => normalizeJobUrl(r.link)));
+  res.json({
+    saved: urls.filter((u) => saved.has(normalizeJobUrl(u))),
+    applied: urls.filter((u) => applied.has(normalizeJobUrl(u))),
+  });
+});
+
 // Contacts (people reached out to)
 
 function checkContact(data) {

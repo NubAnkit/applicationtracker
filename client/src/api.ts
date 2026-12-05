@@ -64,6 +64,7 @@ export const api = {
   saveLinkList: (links: { url: string; company: string; position: string }[]) =>
     request<{ added: number; skipped: number }>('/saved-links', send('POST', { links })),
   browseBoard: (url: string) => request<BoardResult>('/job-board', send('POST', { url })),
+  boardStatus: (urls: string[]) => request<{ saved: string[]; applied: string[] }>('/job-board/status', send('POST', { urls })),
   deleteSavedLink: (id: number) => request<void>(`/saved-links/${id}`, { method: 'DELETE' }),
 
   listContacts: () => request<Contact[]>('/contacts'),

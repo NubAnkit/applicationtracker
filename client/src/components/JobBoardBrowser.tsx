@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { api } from '../api'
 import { relativeDay } from '../format'
 import type { BoardJob, BoardResult } from '../types'
@@ -13,15 +13,94 @@ function skipLabel(job: BoardJob): string {
   return job.reason ?? 'Not a match'
 }
 
+// The last board browsed is kept in this browser, so a reload or tab switch doesn't mean fetching
+// and ranking it again. Removed roles stay removed; "Find roles" fetches a fresh copy.
+const STORAGE_KEY = 'jobBoard:last'
+
+interface StoredBoard {
+  url: string
+  result: BoardResult
+  fetchedAt: string
+}
+
+function loadStored(): StoredBoard | null {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as StoredBoard | null
+    return s?.result?.jobs ? s : null
+  } catch {
+    return null
+  }
+}
+
+function store(board: StoredBoard | null) {
+  try {
+    if (board) localStorage.setItem(STORAGE_KEY, JSON.stringify(board))
+    else localStorage.removeItem(STORAGE_KEY)
+  } catch {
+    // Storage full or blocked: the results just won't survive a reload.
+  }
+}
+
+function ago(iso: string): string {
+  const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000)
+  if (min < 1) return 'just now'
+  if (min < 60) return `${min} min ago`
+  const h = Math.round(min / 60)
+  if (h < 24) return `${h} hour${h === 1 ? '' : 's'} ago`
+  const d = Math.round(h / 24)
+  return `${d} day${d === 1 ? '' : 's'} ago`
+}
+
 // Paste a company's job board link (Ashby, Greenhouse, Lever) and save the relevant roles to the To Apply list.
 export function JobBoardBrowser({ onSaved }: { onSaved: () => void }) {
-  const [url, setUrl] = useState('')
+  const [initial] = useState(loadStored)
+  const [url, setUrl] = useState(initial?.url ?? '')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [result, setResult] = useState<BoardResult | null>(null)
+  const [result, setResult] = useState<BoardResult | null>(initial?.result ?? null)
+  const [fetchedAt, setFetchedAt] = useState<string | null>(initial?.fetchedAt ?? null)
+  const [boardUrl, setBoardUrl] = useState(initial?.url ?? '') // the link these results came from
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [saving, setSaving] = useState(false)
   const [savedNote, setSavedNote] = useState<string | null>(null)
+
+  // Kept results may be out of date on Saved/Applied: ask the server, which is free (no refetch, no Claude).
+  useEffect(() => {
+    const kept = loadStored()
+    if (!kept) return
+    let current = true
+    api.boardStatus(kept.result.jobs.map((j) => j.url)).then(
+      (s) => {
+        if (!current) return
+        const saved = new Set(s.saved)
+        const applied = new Set(s.applied)
+        setResult((prev) => prev && { ...prev, jobs: prev.jobs.map((j) => ({ ...j, saved: saved.has(j.url), applied: applied.has(j.url) })) })
+      },
+      () => {},
+    )
+    return () => {
+      current = false
+    }
+  }, [])
+
+  // Show new results and keep them for next time.
+  function keep(next: BoardResult, at = fetchedAt ?? new Date().toISOString(), from = boardUrl) {
+    setResult(next)
+    setFetchedAt(at)
+    setBoardUrl(from)
+    store({ url: from, result: next, fetchedAt: at })
+  }
+
+  function clear() {
+    setResult(null)
+    setFetchedAt(null)
+    setBoardUrl('')
+    setPicked(new Set())
+    setSavedNote(null)
+    setError(null)
+    setUrl('')
+    store(null)
+  }
 
   async function browse(e: FormEvent) {
     e.preventDefault()
@@ -29,11 +108,11 @@ export function JobBoardBrowser({ onSaved }: { onSaved: () => void }) {
     setError(null)
     setSavedNote(null)
     try {
-      setResult(await api.browseBoard(url.trim()))
+      const from = url.trim()
+      keep(await api.browseBoard(from), new Date().toISOString(), from)
       setPicked(new Set())
     } catch (err) {
       setError((err as Error).message)
-      setResult(null)
     } finally {
       setLoading(false)
     }
@@ -54,7 +133,7 @@ export function JobBoardBrowser({ onSaved }: { onSaved: () => void }) {
     setSaving(true)
     try {
       const r = await api.saveLinkList(chosen.map((j) => ({ url: j.url, company: result.company, position: j.title })))
-      setResult({ ...result, jobs: result.jobs.map((j) => (picked.has(j.id) ? { ...j, saved: true } : j)) })
+      keep({ ...result, jobs: result.jobs.map((j) => (picked.has(j.id) ? { ...j, saved: true } : j)) })
       setPicked(new Set())
       setSavedNote(`Saved ${r.added} role${r.added === 1 ? '' : 's'} to your list.`)
       onSaved()
@@ -68,7 +147,7 @@ export function JobBoardBrowser({ onSaved }: { onSaved: () => void }) {
   // Drop the ticked roles from these results (not saved anywhere; browsing again brings them back).
   function removePicked() {
     if (!result) return
-    setResult({ ...result, jobs: result.jobs.filter((j) => !picked.has(j.id)) })
+    keep({ ...result, jobs: result.jobs.filter((j) => !picked.has(j.id)) })
     setPicked(new Set())
     setSavedNote(null)
   }
@@ -124,7 +203,12 @@ export function JobBoardBrowser({ onSaved }: { onSaved: () => void }) {
           <div className="board__summary">
             <span>
               <strong>{result.company}</strong>: <strong>{relevant.length}</strong> relevant of {result.total} roles
-              <span className="muted"> · {result.ranked === 'claude' ? 'ranked by Claude' : 'matched by keywords'} · via {SOURCE_NAMES[result.source]}</span>
+              <span className="muted"> · {result.ranked === 'claude' ? 'ranked by Claude' : 'matched by keywords'} · via {SOURCE_NAMES[result.source]}
+                {fetchedAt && <> · fetched {ago(fetchedAt)}</>}
+              </span>{' '}
+              <button type="button" className="link-button" onClick={clear}>
+                Clear
+              </button>
             </span>
             <span className="board__actions">
               <button className="btn btn--small" disabled={picked.size === 0 || saving} onClick={removePicked}>
