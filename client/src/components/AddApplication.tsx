@@ -14,20 +14,25 @@ const SOURCE_LABELS = {
 
 const FIELD_LABELS: Record<string, string> = { company: 'company', position: 'position', location: 'location', work_mode: 'work mode' }
 
-type Mode = 'link' | 'text'
+// "https://www.linkedin.com/jobs/view/123" → "linkedin.com"
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return url
+  }
+}
 
 interface Props {
-  onCreated: (app: Application & { similar_saved?: SavedLink[] }) => void
+  onCreated: (app: Application) => void
+  onToApplyChange?: () => void // a To Apply entry was removed from here
   // Start from a saved link: prefilled and autofilled as soon as the form opens.
   start?: { url: string; company?: string | null; position?: string | null }
 }
 
-// Add form with autofill on top: paste a link (free first), or paste a job description (Claude).
-export function AddApplication({ onCreated, start }: Props) {
-  const [mode, setMode] = useState<Mode>('link')
-  const [claudeEnabled, setClaudeEnabled] = useState(false)
+// Add form with autofill on top: paste a link and the details are read from the posting (free first).
+export function AddApplication({ onCreated, onToApplyChange, start }: Props) {
   const [url, setUrl] = useState(start?.url ?? '')
-  const [text, setText] = useState('')
   const [filling, setFilling] = useState(Boolean(start?.url))
   const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
   // Prefilled from Settings; autofill replaces the position when it finds one.
@@ -39,6 +44,9 @@ export function AddApplication({ onCreated, start }: Props) {
     ...(start ? { link: start.url, company: start.company ?? undefined } : {}),
   })
   const [formKey, setFormKey] = useState(0)
+  // To Apply entries that look like this job under another link, and which of them were removed here.
+  const [lookalikes, setLookalikes] = useState<SavedLink[]>([])
+  const [removed, setRemoved] = useState<Set<number>>(new Set())
 
   // Shows an autofill result in the form. Only uses state setters, so it never changes.
   const applyResult = useCallback((result: AutofillResult, link?: string) => {
@@ -49,21 +57,19 @@ export function AddApplication({ onCreated, start }: Props) {
     setNotice({ tone: 'ok', text: `Filled ${found} from ${SOURCE_LABELS[result.source]}. Give it a look before planting.` })
   }, [])
 
-  async function fill(input: { url: string } | { text: string }) {
-    setFilling(true)
-    setNotice(null)
-    try {
-      applyResult(await api.autofill(input), 'url' in input ? input.url : undefined)
-    } catch (err) {
-      setNotice({ tone: 'error', text: (err as Error).message })
-    } finally {
-      setFilling(false)
-    }
-  }
-
+  // Once autofill has filled company and position, look for the same job already on the To Apply list.
+  const { company, position, link } = initial
   useEffect(() => {
-    api.features().then((f) => setClaudeEnabled(f.claude), () => setClaudeEnabled(false))
-  }, [])
+    if (formKey === 0 || !company || !position) return
+    let current = true
+    api.similarSavedLinks({ company, position, link: link ?? undefined }).then(
+      (list) => current && setLookalikes(list),
+      () => {}, // only a hint: say nothing if it fails
+    )
+    return () => {
+      current = false
+    }
+  }, [formKey, company, position, link])
 
   // Opened from a saved link: autofill it straight away ("filling" starts true for this case).
   const startUrl = start?.url
@@ -84,69 +90,71 @@ export function AddApplication({ onCreated, start }: Props) {
 
   async function handleFill(e: FormEvent) {
     e.preventDefault()
-    await fill(mode === 'link' ? { url: url.trim() } : { text })
+    setFilling(true)
+    setNotice(null)
+    setLookalikes([])
+    try {
+      const target = url.trim()
+      applyResult(await api.autofill({ url: target }), target)
+    } catch (err) {
+      setNotice({ tone: 'error', text: (err as Error).message })
+    } finally {
+      setFilling(false)
+    }
+  }
+
+  async function removeLookalike(saved: SavedLink) {
+    try {
+      await api.deleteSavedLink(saved.id)
+      setRemoved((prev) => new Set(prev).add(saved.id))
+      onToApplyChange?.()
+    } catch (err) {
+      setNotice({ tone: 'error', text: (err as Error).message })
+    }
   }
 
   return (
     <>
       <form className="autofill" onSubmit={handleFill}>
-        {claudeEnabled && (
-          <div className="autofill__modes" role="tablist" aria-label="Autofill from">
-            {(['link', 'text'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                role="tab"
-                aria-selected={mode === m}
-                className={`autofill__mode ${mode === m ? 'autofill__mode--active' : ''}`}
-                onClick={() => {
-                  setMode(m)
-                  setNotice(null)
-                }}
-              >
-                {m === 'link' ? 'Paste link' : 'Paste description'}
-              </button>
-            ))}
+        <label htmlFor="autofill-url" className="sr-only">Job link</label>
+        <div className="autofill__row">
+          <input
+            id="autofill-url"
+            type="url"
+            className="input"
+            placeholder="Paste a job link: https://jobs.lever.co/…"
+            required
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+          />
+          <button type="submit" className="btn" disabled={filling}>
+            {filling ? 'Reading…' : 'Fill it in'}
+          </button>
+        </div>
+
+        {lookalikes.length > 0 && (
+          <div className="lookalikes" role="status">
+            <span>Already on your To Apply list under another link:</span>
+            <ul>
+              {lookalikes.map((l) => (
+                <li key={l.id}>
+                  <a href={l.url} target="_blank" rel="noreferrer">
+                    <strong>{l.company}</strong> · {l.position} ↗
+                  </a>
+                  <span className="muted"> · {hostOf(l.url)}</span>
+                  {removed.has(l.id) ? (
+                    <span className="lookalikes__done">Removed ✓</span>
+                  ) : (
+                    <button type="button" className="btn btn--small" onClick={() => removeLookalike(l)}>
+                      Remove from To Apply
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
           </div>
         )}
 
-        {mode === 'link' ? (
-          <>
-            <label htmlFor="autofill-url" className="sr-only">Job link</label>
-            <div className="autofill__row">
-              <input
-                id="autofill-url"
-                type="url"
-                className="input"
-                placeholder="https://jobs.lever.co/…"
-                required
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-              />
-              <button type="submit" className="btn" disabled={filling}>
-                {filling ? 'Reading…' : 'Fill it in'}
-              </button>
-            </div>
-          </>
-        ) : (
-          <>
-            <label htmlFor="autofill-text">Paste the job description and Claude will fill in the details</label>
-            <textarea
-              id="autofill-text"
-              className="input"
-              rows={6}
-              required
-              placeholder="Copy the whole posting from the job page and paste it here…"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-            />
-            <div className="autofill__row autofill__row--end">
-              <button type="submit" className="btn" disabled={filling}>
-                {filling ? 'Reading…' : 'Read it with Claude'}
-              </button>
-            </div>
-          </>
-        )}
         {notice && <p className={notice.tone === 'error' ? 'error' : 'notice'}>{notice.text}</p>}
       </form>
 

@@ -793,10 +793,7 @@ app.post('/api/applications', async (req, res) => {
     if (savedUrl) await tx.execute({ sql: 'DELETE FROM saved_links WHERE url = ?', args: [savedUrl] });
     await tx.commit();
     const { rows } = await db.execute({ sql: `${APPLICATION_SELECT} WHERE a.id = ?`, args: [id] });
-    // The same job saved under a different link (e.g. LinkedIn): the client offers to remove it.
-    const key = jobKey(data.company, data.position);
-    const saved = key ? (await db.execute('SELECT id, url, company, position, created_at FROM saved_links')).rows : [];
-    res.status(201).json({ ...rows[0], similar_saved: saved.filter((s) => jobKey(s.company, s.position) === key) });
+    res.status(201).json(rows[0]);
   } finally {
     tx.close();
   }
@@ -952,6 +949,17 @@ async function trackedJobsByTitle() {
 }
 
 const SAVED_LINKS_PER_PASTE = 25;
+
+// To Apply entries that look like this job (same company and title) but are saved under another link,
+// e.g. saved from LinkedIn and now being planted from the company's own board. The add form shows them
+// after autofill so they can be removed. The link being planted is left out: planting removes it anyway.
+app.get('/api/saved-links/similar', async (req, res) => {
+  const key = jobKey(req.query.company, req.query.position);
+  if (!key) return res.json([]);
+  const exclude = normalizeJobUrl(String(req.query.link ?? ''));
+  const { rows } = await db.execute('SELECT * FROM saved_links ORDER BY created_at DESC');
+  res.json(rows.filter((r) => r.url !== exclude && jobKey(r.company, r.position) === key));
+});
 
 app.get('/api/saved-links', async (req, res) => {
   const { rows } = await db.execute('SELECT * FROM saved_links ORDER BY created_at DESC, id DESC');
@@ -1411,7 +1419,6 @@ app.get('/api/logo', async (req, res) => {
   res.type(logo.type).send(logo.body);
 });
 
-app.get('/api/features', (req, res) => res.json({ claude: Boolean(claude) }));
 
 // Estimated Claude spend this calendar month (UTC) and since tracking began.
 app.get('/api/usage', async (req, res) => {
@@ -1427,23 +1434,6 @@ app.get('/api/usage', async (req, res) => {
 });
 
 app.post('/api/autofill', async (req, res) => {
-  // Pasted job description: Claude only.
-  if (typeof req.body?.text === 'string') {
-    const text = req.body.text.trim();
-    if (!claude) return res.status(503).json({ error: 'Reading pasted text needs a Claude API key (ANTHROPIC_API_KEY).' });
-    if (text.length < 50) return res.status(400).json({ error: 'Paste the full job description.' });
-    try {
-      const { fields, deadline } = await extractWithClaude(text, null);
-      if (!fields.company && !fields.position) {
-        return res.status(422).json({ error: "That doesn't look like a job posting. Fill it in by hand." });
-      }
-      return res.json({ source: 'claude', fields, deadline });
-    } catch (err) {
-      console.error('autofill (text) failed:', err.message);
-      return res.status(502).json({ error: claudeErrorMessage(err) ?? 'Something went wrong reading that text.' });
-    }
-  }
-
   let url;
   try {
     url = new URL(req.body?.url);

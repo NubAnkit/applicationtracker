@@ -7,7 +7,7 @@ A cozy, pixel-art job-application tracker. Each application grows like a crop: a
 ## Features
 
 - **Applications**: a sortable, searchable table with column filters. You can change a status inline, and every change is logged to a per-application growth timeline.
-- **Autofill from a job link**: reads Greenhouse, Lever, Workday, Ashby, Apple and any page with schema.org job data for free. It falls back to Claude (Haiku) for pasted job descriptions or pages the free path can't read.
+- **Autofill from a job link**: reads Greenhouse, Lever, Workday, Ashby, Apple and any page with schema.org job data for free. It falls back to Claude (Haiku) for pages the free path can't read.
 - **Company logos**: each company's website is guessed from its job link or name, with a letter tile when there's no logo.
 - **Dashboard ("Harvest Report")**: response and interview rates, median reply time, a stage funnel built from status history, and applications per week.
 - **Upcoming ("Bulletin Board")**: OAs, interviews and deadlines as pinned notes, grouped by urgency, with a due-soon count on the tab.

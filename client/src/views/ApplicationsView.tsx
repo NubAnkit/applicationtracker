@@ -15,15 +15,6 @@ import { formatDay } from '../format'
 import { STAGES, STAGE_BY_KEY, type StageKey } from '../stages'
 import { WORK_MODES, type Application, type SavedLink, type WorkMode } from '../types'
 
-// "https://www.linkedin.com/jobs/view/123" → "linkedin.com"
-const hostOf = (url: string) => {
-  try {
-    return new URL(url).hostname.replace(/^www\./, '')
-  } catch {
-    return url
-  }
-}
-
 type SortKey = 'company' | 'position' | 'status' | 'applied_date' | 'next_due_at'
 
 const SORT_OPTIONS: { key: SortKey; label: string }[] = [
@@ -75,18 +66,6 @@ export function ApplicationsView() {
   const [view, setView] = useState<'fields' | 'todo'>('fields')
   const [toApplyCount, setToApplyCount] = useState(0)
   const [seedBagKey, setSeedBagKey] = useState(0)
-  // To Apply entries that look like the job just planted (same company and title, different link).
-  const [lookalikes, setLookalikes] = useState<SavedLink[] | null>(null)
-  const [removing, setRemoving] = useState(false)
-
-  async function removeLookalikes() {
-    if (!lookalikes) return
-    setRemoving(true)
-    await Promise.allSettled(lookalikes.map((l) => api.deleteSavedLink(l.id)))
-    setRemoving(false)
-    setLookalikes(null)
-    setSeedBagKey((k) => k + 1)
-  }
 
   const load = () =>
     api.listApplications().then(
@@ -332,39 +311,13 @@ export function ApplicationsView() {
         <Modal title="Plant an application" onClose={() => setAdding(null)}>
           <AddApplication
             start={adding.start}
+            onToApplyChange={() => setSeedBagKey((k) => k + 1)}
             onCreated={(created) => {
               setApps((list) => [created, ...list])
               setAdding(null)
               setSeedBagKey((k) => k + 1) // the server removes a matching saved link
-              if (created.similar_saved?.length) setLookalikes(created.similar_saved)
             }}
           />
-        </Modal>
-      )}
-
-      {lookalikes && (
-        <Modal title="Already on your To Apply list?" onClose={() => setLookalikes(null)}>
-          <p>
-            {lookalikes.length === 1 ? 'This looks like the job you just planted' : 'These look like the job you just planted'}, saved under a different link:
-          </p>
-          <ul className="lookalikes">
-            {lookalikes.map((l) => (
-              <li key={l.id}>
-                <a href={l.url} target="_blank" rel="noreferrer">
-                  <strong>{l.company}</strong> · {l.position} ↗
-                </a>
-                <span className="muted"> · {hostOf(l.url)}</span>
-              </li>
-            ))}
-          </ul>
-          <div className="lookalikes__actions">
-            <button className="btn" onClick={() => setLookalikes(null)} disabled={removing}>
-              Keep {lookalikes.length === 1 ? 'it' : 'them'}
-            </button>
-            <button className="btn btn--primary" data-autofocus onClick={removeLookalikes} disabled={removing}>
-              {removing ? 'Removing…' : 'Remove from To Apply'}
-            </button>
-          </div>
         </Modal>
       )}
 

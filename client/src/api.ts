@@ -47,9 +47,7 @@ export const api = {
   updateSettings: (data: Partial<Settings>) => request<Settings>('/settings', send('PATCH', data)),
 
   listApplications: () => request<Application[]>('/applications'),
-  // similar_saved: To Apply entries with the same company and title under a different link.
-  createApplication: (data: ApplicationInput) =>
-    request<Application & { similar_saved?: SavedLink[] }>('/applications', send('POST', data)),
+  createApplication: (data: ApplicationInput) => request<Application>('/applications', send('POST', data)),
   updateApplication: (id: number, data: ApplicationInput) => request<Application>(`/applications/${id}`, send('PATCH', data)),
   deleteApplication: (id: number) => request<void>(`/applications/${id}`, { method: 'DELETE' }),
   getHistory: (id: number) => request<HistoryEntry[]>(`/applications/${id}/history`),
@@ -82,6 +80,7 @@ export const api = {
   deleteAttempt: (id: number) => request<void>(`/practice/attempts/${id}`, { method: 'DELETE' }),
 
   usage: () => request<{ month_usd: number; month_calls: number; total_usd: number; total_calls: number; since: string | null }>('/usage'),
-  features: () => request<{ claude: boolean }>('/features'),
-  autofill: (input: { url: string } | { text: string }) => request<AutofillResult>('/autofill', send('POST', input)),
+  autofill: (input: { url: string }) => request<AutofillResult>('/autofill', send('POST', input)),
+  similarSavedLinks: (q: { company: string; position: string; link?: string }) =>
+    request<SavedLink[]>(`/saved-links/similar?${new URLSearchParams({ company: q.company, position: q.position, link: q.link ?? '' })}`),
 }

@@ -854,10 +854,26 @@ main {
   cursor: pointer;
 }
 
-/* Popup after planting: To Apply entries that look like the same job. */
+/* Add form: To Apply entries that look like the job being planted. */
 .lookalikes {
-  margin: 8px 0 16px;
-  padding-left: 18px;
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  font-size: var(--text-sm);
+  color: #6b4a12;
+  background: #fbefc4;
+}
+
+.lookalikes ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lookalikes li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
 }
 
 .lookalikes li + li {
@@ -868,10 +884,14 @@ main {
   color: var(--ink);
 }
 
-.lookalikes__actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
+.lookalikes .btn {
+  margin-left: auto;
+}
+
+.lookalikes__done {
+  margin-left: auto;
+  font-weight: 700;
+  color: var(--leaf-dark);
 }
 
 /* ---------- Company logos ---------- */
@@ -1278,31 +1298,6 @@ main {
 
 .autofill__row--end {
   justify-content: flex-end;
-}
-
-.autofill__modes {
-  display: flex;
-  gap: 4px;
-  margin-bottom: 4px;
-}
-
-.autofill__mode {
-  padding: 4px 12px;
-  font-size: var(--text-md);
-  color: var(--ink-soft);
-  background: transparent;
-  border: 0;
-  border-bottom: var(--px) solid transparent;
-  cursor: pointer;
-}
-
-.autofill__mode:hover {
-  color: var(--ink);
-}
-
-.autofill__mode--active {
-  color: var(--leaf-dark);
-  border-bottom-color: var(--leaf);
 }
 
 .autofill__row .input {
