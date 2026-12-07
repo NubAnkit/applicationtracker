@@ -863,6 +863,16 @@ main {
   background: #fbefc4;
 }
 
+/* Already planted: a stronger warning than a To Apply lookalike. */
+.lookalikes--planted {
+  color: #5a1a10;
+  background: #f4d2c6;
+}
+
+.lookalikes + .lookalikes {
+  margin-top: 6px;
+}
+
 .lookalikes ul {
   margin: 4px 0 0;
   padding: 0;

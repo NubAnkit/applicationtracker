@@ -773,6 +773,22 @@ app.get('/api/applications', async (req, res) => {
   res.json(rows);
 });
 
+// Applications that look like the one about to be planted: the same link (certainly already applied),
+// or the same company and title under another link (probably). The add form warns but never blocks,
+// since reapplying later is normal.
+app.get('/api/applications/similar', async (req, res) => {
+  const key = jobKey(req.query.company, req.query.position);
+  const link = normalizeJobUrl(String(req.query.link ?? ''));
+  if (!key && !link) return res.json([]);
+  const { rows } = await db.execute('SELECT id, company, position, link, status, applied_date FROM applications ORDER BY applied_date DESC, id DESC');
+  const out = [];
+  for (const r of rows) {
+    if (link && normalizeJobUrl(r.link) === link) out.push({ ...r, match: 'link' });
+    else if (key && jobKey(r.company, r.position) === key) out.push({ ...r, match: 'title' });
+  }
+  res.json(out);
+});
+
 app.post('/api/applications', async (req, res) => {
   const { data, error } = pickFields(req.body, APP_FIELDS);
   if (error) return res.status(400).json({ error });

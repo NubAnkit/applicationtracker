@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api } from '../api'
-import { todayISO } from '../format'
+import { formatDay, todayISO } from '../format'
 import { useSettings } from '../settingsContext'
-import type { Application, ApplicationInput, AutofillResult, SavedLink } from '../types'
+import { STAGE_BY_KEY } from '../stages'
+import type { Application, ApplicationInput, AutofillResult, SavedLink, SimilarApplication } from '../types'
 import { ApplicationForm } from './ApplicationForm'
 
 const SOURCE_LABELS = {
@@ -26,12 +27,13 @@ const hostOf = (url: string) => {
 interface Props {
   onCreated: (app: Application) => void
   onToApplyChange?: () => void // a To Apply entry was removed from here
+  onOpenApplication?: (id: number) => void // open an existing application instead of planting a duplicate
   // Start from a saved link: prefilled and autofilled as soon as the form opens.
   start?: { url: string; company?: string | null; position?: string | null }
 }
 
 // Add form with autofill on top: paste a link and the details are read from the posting (free first).
-export function AddApplication({ onCreated, onToApplyChange, start }: Props) {
+export function AddApplication({ onCreated, onToApplyChange, onOpenApplication, start }: Props) {
   const [url, setUrl] = useState(start?.url ?? '')
   const [filling, setFilling] = useState(Boolean(start?.url))
   const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
@@ -47,6 +49,8 @@ export function AddApplication({ onCreated, onToApplyChange, start }: Props) {
   // To Apply entries that look like this job under another link, and which of them were removed here.
   const [lookalikes, setLookalikes] = useState<SavedLink[]>([])
   const [removed, setRemoved] = useState<Set<number>>(new Set())
+  // Applications already planted for this job (same link, or same company and title).
+  const [planted, setPlanted] = useState<SimilarApplication[]>([])
 
   // Shows an autofill result in the form. Only uses state setters, so it never changes.
   const applyResult = useCallback((result: AutofillResult, link?: string) => {
@@ -57,15 +61,14 @@ export function AddApplication({ onCreated, onToApplyChange, start }: Props) {
     setNotice({ tone: 'ok', text: `Filled ${found} from ${SOURCE_LABELS[result.source]}. Give it a look before planting.` })
   }, [])
 
-  // Once autofill has filled company and position, look for the same job already on the To Apply list.
+  // Once autofill has run, look for this job among applications already planted and on the To Apply list.
+  // Both are only hints: say nothing if a lookup fails.
   const { company, position, link } = initial
   useEffect(() => {
-    if (formKey === 0 || !company || !position) return
+    if (formKey === 0) return
     let current = true
-    api.similarSavedLinks({ company, position, link: link ?? undefined }).then(
-      (list) => current && setLookalikes(list),
-      () => {}, // only a hint: say nothing if it fails
-    )
+    api.similarApplications({ company, position, link }).then((list) => current && setPlanted(list), () => {})
+    if (company && position) api.similarSavedLinks({ company, position, link }).then((list) => current && setLookalikes(list), () => {})
     return () => {
       current = false
     }
@@ -93,6 +96,7 @@ export function AddApplication({ onCreated, onToApplyChange, start }: Props) {
     setFilling(true)
     setNotice(null)
     setLookalikes([])
+    setPlanted([])
     try {
       const target = url.trim()
       applyResult(await api.autofill({ url: target }), target)
@@ -131,6 +135,32 @@ export function AddApplication({ onCreated, onToApplyChange, start }: Props) {
             {filling ? 'Reading…' : 'Fill it in'}
           </button>
         </div>
+
+        {planted.length > 0 && (
+          <div className="lookalikes lookalikes--planted" role="status">
+            <span>
+              {planted.some((a) => a.match === 'link') ? 'You already planted this:' : 'This looks like an application you already have:'}
+            </span>
+            <ul>
+              {planted.map((a) => (
+                <li key={a.id}>
+                  <span>
+                    <strong>{a.company}</strong> · {a.position}
+                    <span className="muted">
+                      {a.applied_date && ` · applied ${formatDay(a.applied_date)}`} · {STAGE_BY_KEY[a.status]?.label ?? a.status}
+                      {a.match === 'title' && ' · different link'}
+                    </span>
+                  </span>
+                  {onOpenApplication && (
+                    <button type="button" className="btn btn--small" onClick={() => onOpenApplication(a.id)}>
+                      Open it
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {lookalikes.length > 0 && (
           <div className="lookalikes" role="status">

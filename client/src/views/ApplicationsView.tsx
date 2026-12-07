@@ -312,6 +312,10 @@ export function ApplicationsView() {
           <AddApplication
             start={adding.start}
             onToApplyChange={() => setSeedBagKey((k) => k + 1)}
+            onOpenApplication={(id) => {
+              setAdding(null)
+              setSelectedId(id)
+            }}
             onCreated={(created) => {
               setApps((list) => [created, ...list])
               setAdding(null)

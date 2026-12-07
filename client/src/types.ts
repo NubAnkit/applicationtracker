@@ -22,6 +22,11 @@ export interface Application {
 
 export type ApplicationInput = Partial<Omit<Application, 'id' | 'created_at' | 'updated_at' | 'next_due_at'>>
 
+// An existing application that matches one being planted: same link (certain) or same company and title (likely).
+export type SimilarApplication = Pick<Application, 'id' | 'company' | 'position' | 'link' | 'status' | 'applied_date'> & {
+  match: 'link' | 'title'
+}
+
 export interface HistoryEntry {
   id: number
   application_id: number

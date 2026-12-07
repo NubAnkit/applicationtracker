@@ -12,6 +12,7 @@ import type {
   PracticeProblem,
   SavedLink,
   Settings,
+  SimilarApplication,
   SimilarJob,
 } from './types'
 
@@ -32,6 +33,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 const send = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) })
+
+// What the add form knows about the job it's planting, for finding ones already tracked.
+interface SimilarQuery {
+  company?: string | null
+  position?: string | null
+  link?: string | null
+}
+const similarParams = (q: SimilarQuery) => new URLSearchParams({ company: q.company ?? '', position: q.position ?? '', link: q.link ?? '' })
 
 interface Session {
   authenticated: boolean
@@ -81,6 +90,6 @@ export const api = {
 
   usage: () => request<{ month_usd: number; month_calls: number; total_usd: number; total_calls: number; since: string | null }>('/usage'),
   autofill: (input: { url: string }) => request<AutofillResult>('/autofill', send('POST', input)),
-  similarSavedLinks: (q: { company: string; position: string; link?: string }) =>
-    request<SavedLink[]>(`/saved-links/similar?${new URLSearchParams({ company: q.company, position: q.position, link: q.link ?? '' })}`),
+  similarSavedLinks: (q: SimilarQuery) => request<SavedLink[]>(`/saved-links/similar?${similarParams(q)}`),
+  similarApplications: (q: SimilarQuery) => request<SimilarApplication[]>(`/applications/similar?${similarParams(q)}`),
 }
