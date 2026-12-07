@@ -4,7 +4,6 @@ import { AddApplication } from '../components/AddApplication'
 import { ApplicationDetail } from '../components/ApplicationDetail'
 import { CompanyLogo } from '../components/CompanyLogo'
 import { CropIcon } from '../components/CropIcon'
-import { DueLabel } from '../components/DueLabel'
 import { FilterMenu, type FilterOption } from '../components/FilterMenu'
 import { Modal } from '../components/Modal'
 import { Panel } from '../components/Panel'
@@ -15,11 +14,11 @@ import { formatDay } from '../format'
 import { STAGES, STAGE_BY_KEY, type StageKey } from '../stages'
 import { WORK_MODES, type Application, type SavedLink, type WorkMode } from '../types'
 
-type SortKey = 'company' | 'position' | 'status' | 'applied_date' | 'next_due_at'
+type SortKey = 'company' | 'position' | 'status' | 'applied_date' | 'salary'
 
 const SORT_OPTIONS: { key: SortKey; label: string }[] = [
   { key: 'applied_date', label: 'Applied' },
-  { key: 'next_due_at', label: 'Next deadline' },
+  { key: 'salary', label: 'Salary' },
   { key: 'company', label: 'Company' },
   { key: 'position', label: 'Position' },
   { key: 'status', label: 'Status' },
@@ -41,9 +40,23 @@ function workModeTag(a: Application) {
 
 const STAGE_ORDER = Object.fromEntries(STAGES.map((s, i) => [s.key, i])) as Record<StageKey, number>
 
+// "$150k – $190k" → 150000, "$50 – $60/hr" → 104000 (a year at 40 hours a week): the low end, for sorting.
+function salaryValue(salary: string | null): number | null {
+  const m = salary?.match(/(\d[\d,]*(?:\.\d+)?)\s*(k)?/i)
+  if (!m) return null
+  const amount = parseFloat(m[1].replace(/,/g, '')) * (m[2] ? 1000 : 1)
+  return /\/\s*h|hour/i.test(salary ?? '') ? amount * 2080 : amount
+}
+
 // Compares by the sort key; empty values always sort last.
 function compare(a: Application, b: Application, key: SortKey, dir: 1 | -1): number {
   if (key === 'status') return (STAGE_ORDER[a.status] - STAGE_ORDER[b.status]) * dir
+  if (key === 'salary') {
+    const av = salaryValue(a.salary)
+    const bv = salaryValue(b.salary)
+    if (av === null || bv === null) return av === bv ? 0 : av === null ? 1 : -1
+    return (av - bv) * dir
+  }
   const av = a[key]
   const bv = b[key]
   if (!av && !bv) return 0
@@ -262,7 +275,7 @@ export function ApplicationsView() {
                     </th>
                     {header('status', 'Status', statusFilter({}))}
                     {header('applied_date', 'Applied')}
-                    {header('next_due_at', 'Next deadline')}
+                    {header('salary', 'Salary')}
                     <th>
                       <span className="sr-only">Link</span>
                     </th>
@@ -288,8 +301,8 @@ export function ApplicationsView() {
                         <StatusSelect value={a.status} onChange={(s) => changeStatus(a.id, s).catch((e: Error) => setError(e.message))} />
                       </td>
                       <td data-label="Applied">{formatDay(a.applied_date)}</td>
-                      <td data-label="Next deadline">
-                        <DueLabel day={a.next_due_at} />
+                      <td className="crops__salary" data-label="Salary">
+                        {a.salary ?? <span className="muted">—</span>}
                       </td>
                       <td className="crops__link">
                         {a.link && (

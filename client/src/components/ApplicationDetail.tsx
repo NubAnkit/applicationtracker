@@ -67,6 +67,7 @@ export function ApplicationDetail({ app, onStatusChange, onSave, onDelete, onEve
           </p>
           <div className="detail__meta">
             <StatusSelect value={app.status} onChange={(s) => run(() => onStatusChange(s))} />
+            {app.salary && <span className="detail__salary">{app.salary}</span>}
             {app.link && (
               <a href={app.link} target="_blank" rel="noreferrer">
                 Job posting ↗

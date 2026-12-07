@@ -11,7 +11,7 @@ interface Props {
   extraActions?: ReactNode
 }
 
-type FormValues = Record<'company' | 'position' | 'location' | 'link' | 'applied_date' | 'notes' | 'company_domain', string> & {
+type FormValues = Record<'company' | 'position' | 'location' | 'salary' | 'link' | 'applied_date' | 'notes' | 'company_domain', string> & {
   status: StageKey
 }
 
@@ -19,6 +19,7 @@ const toForm = (a: ApplicationInput): FormValues => ({
   company: a.company ?? '',
   position: a.position ?? '',
   location: a.location ?? '',
+  salary: a.salary ?? '',
   link: a.link ?? '',
   status: a.status ?? 'applied',
   applied_date: a.applied_date ?? '',
@@ -69,6 +70,10 @@ export function ApplicationForm({ initial, onSubmit, submitLabel, showStatus, ex
         <div className="field">
           <label htmlFor="f-location">Location</label>
           <input id="f-location" className="input" value={values.location} onChange={set('location')} />
+        </div>
+        <div className="field">
+          <label htmlFor="f-salary">Salary</label>
+          <input id="f-salary" className="input" placeholder="$150k – $190k" value={values.salary} onChange={set('salary')} />
         </div>
         {showStatus && (
           <div className="field">

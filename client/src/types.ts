@@ -15,6 +15,7 @@ export interface Application {
   notes: string | null
   account_email: string | null
   company_domain: string | null // website override for the logo; guessed when empty
+  salary: string | null // display text, e.g. "$150k – $190k" or "$50 – $60/hr"
   created_at: string // UTC "YYYY-MM-DD HH:MM:SS"
   updated_at: string
   next_due_at: string | null // earliest open event date
@@ -45,7 +46,7 @@ export interface AppEvent {
 
 export interface AutofillResult {
   source: 'greenhouse' | 'jobposting' | 'page-title' | 'claude'
-  fields: Pick<ApplicationInput, 'company' | 'position' | 'location' | 'work_mode'>
+  fields: Pick<ApplicationInput, 'company' | 'position' | 'location' | 'work_mode' | 'salary'>
   deadline: string | null // YYYY-MM-DD
 }
 

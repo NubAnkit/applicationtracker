@@ -116,8 +116,13 @@ async function initSchema() {
 
   await removeProfiles();
 
-  if (!(await columnsOf('applications')).includes('company_domain')) {
+  const appCols = await columnsOf('applications');
+  if (!appCols.includes('company_domain')) {
     await db.execute('ALTER TABLE applications ADD COLUMN company_domain TEXT');
+  }
+  // Display text such as "$272k – $320k" or "$50 – $60/hr": filled by autofill, editable by hand.
+  if (!appCols.includes('salary')) {
+    await db.execute('ALTER TABLE applications ADD COLUMN salary TEXT');
   }
 
   await renormalizeSavedLinks();
@@ -192,7 +197,7 @@ async function removeProfiles() {
 
 // ---------- Helpers ----------
 
-const APP_FIELDS = ['company', 'position', 'location', 'work_mode', 'link', 'status', 'applied_date', 'notes', 'account_email', 'company_domain'];
+const APP_FIELDS = ['company', 'position', 'location', 'work_mode', 'link', 'status', 'applied_date', 'notes', 'account_email', 'company_domain', 'salary'];
 const EVENT_FIELDS = ['application_id', 'type', 'title', 'due_at', 'done'];
 // Databases created before the People tab was simplified also have relationship, channel, status,
 // follow_up_on, and application_id columns; they're no longer read or written.
@@ -224,6 +229,8 @@ const APPLICATION_SELECT = `
 //   2. Apple's embedded router data (jobs.apple.com)
 //   3. schema.org JobPosting JSON-LD embedded in the page (Lever, Workday, many career sites)
 //   4. The page's description and title as a last resort
+// Salary comes from Greenhouse's pay ranges, Ashby's published compensation, JSON-LD baseSalary, or a
+// "$X – $Y" range in the posting's text, in that order.
 
 const BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Safari/537.36';
 const MAX_PAGE_BYTES = 5_000_000;
@@ -336,15 +343,84 @@ const stripSiteSuffix = (name) => name?.replace(/\s*[-|–]?\s*(candidate experi
 
 const isoDay = (value) => (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : null);
 
+// 272000 → "$272k", 211400 → "$211.4k", 55 → "$55"
+function money(amount, currency = 'USD') {
+  const symbol = { USD: '$', EUR: '€', GBP: '£', CAD: 'CA$', AUD: 'A$', INR: '₹' }[currency] ?? `${currency} `;
+  if (amount >= 1000) return `${symbol}${Math.round(amount / 100) / 10}k`;
+  return `${symbol}${Math.round(amount * 100) / 100}`;
+}
+
+function formatSalary(min, max, currency = 'USD', hourly = false) {
+  if (!min && !max) return null;
+  const range = min && max && min !== max ? `${money(min, currency)} – ${money(max, currency)}` : money(min || max, currency);
+  return hourly ? `${range}/hr` : range;
+}
+
+// The first dollar range in a posting's text: "$272,000 - $320,000 per year", "$211.4K – $290.6K",
+// "$150-200k", "$50 to $60 per hour", and LinkedIn's "$120,000.00/yr - $150,000.00/yr".
+// Funding amounts ("$1 - $2 million") and tiny numbers are ignored.
+const AMOUNT = String.raw`(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s?([kK])?(?:\s*\/\s*(yr|year|hr|hour)\b)?`;
+const SALARY_RE = new RegExp(
+  String.raw`\$\s?${AMOUNT}\s*(?:-|–|—|to)\s*(?:USD\s*)?\$?\s?${AMOUNT}(\s*(?:million|billion|[MB]\b))?(\s*(?:per|an|a)\s*(?:hour|hr)\b)?`,
+  'gi',
+);
+
+function salaryFromText(text) {
+  for (const m of (text ?? '').matchAll(SALARY_RE)) {
+    // Groups: 1-3 low amount, k, unit; 4-6 high amount, k, unit; 7 millions; 8 "per hour".
+    if (m[7]) continue; // millions: funding, not pay
+    const num = (value, k) => parseFloat(value.replace(/,/g, '')) * (k ? 1000 : 1);
+    let min = num(m[1], m[2]);
+    const max = num(m[4], m[5]);
+    if (!m[2] && m[5] && min < 1000) min *= 1000; // "$150-200k"
+    const hourly = Boolean(m[8]) || /^h/i.test(m[3] ?? m[6] ?? '');
+    if (min > max || (!hourly && max < 10_000) || (hourly && max > 1000)) continue;
+    return formatSalary(min, max, 'USD', hourly);
+  }
+  return null;
+}
+
+// schema.org baseSalary: { currency, value: { minValue, maxValue, value, unitText: 'YEAR' | 'HOUR' } }
+function salaryFromJsonLd(base) {
+  const value = base?.value;
+  if (!value) return null;
+  const amount = (v) => (v == null || v === '' ? null : Number(v));
+  const min = amount(typeof value === 'object' ? (value.minValue ?? value.value) : value);
+  const max = amount(typeof value === 'object' ? value.maxValue : null);
+  if (!min && !max) return null;
+  const unit = String((typeof value === 'object' && value.unitText) || base.unitText || 'YEAR').toUpperCase();
+  if (!['YEAR', 'HOUR'].includes(unit)) return null;
+  return formatSalary(min, max, base.currency ?? 'USD', unit === 'HOUR');
+}
+
+// Ashby's job pages don't carry pay, but its public board API does when the company publishes it.
+async function ashbySalary(url) {
+  if (url.hostname !== 'jobs.ashbyhq.com') return null;
+  const [slug, jobId] = url.pathname.split('/').filter(Boolean);
+  if (!slug || !jobId) return null;
+  try {
+    const res = await fetchPublic(new URL(`https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(slug)}?includeCompensation=true`));
+    const job = (await res.json()).jobs?.find((j) => j.id === jobId);
+    return salaryFromText(job?.compensation?.scrapeableCompensationSalarySummary);
+  } catch {
+    return null; // pay is a bonus: never fail autofill over it
+  }
+}
+
 async function fromGreenhouse(url) {
   // job-boards.greenhouse.io/{board}/jobs/{id} or boards.greenhouse.io/{board}/jobs/{id}
   const m = url.hostname.match(/(^|\.)greenhouse\.io$/) && url.pathname.match(/^\/([^/]+)\/jobs\/(\d+)/);
   if (!m) return null;
-  const res = await fetchPublic(new URL(`https://boards-api.greenhouse.io/v1/boards/${m[1]}/jobs/${m[2]}`));
+  const res = await fetchPublic(new URL(`https://boards-api.greenhouse.io/v1/boards/${m[1]}/jobs/${m[2]}?pay_transparency=true`));
   const job = await res.json();
+  // Pay ranges may be listed per zone; the first is shown. Otherwise look in the description.
+  const pay = job.pay_input_ranges?.[0];
+  const salary = pay
+    ? formatSalary(pay.min_cents / 100, pay.max_cents / 100, pay.currency_type ?? 'USD')
+    : salaryFromText(htmlToText(decodeEntities(job.content ?? '')));
   return {
     source: 'greenhouse',
-    fields: { company: clean(job.company_name), position: clean(job.title), location: clean(job.location?.name) },
+    fields: { company: clean(job.company_name), position: clean(job.title), location: clean(job.location?.name), salary },
     deadline: isoDay(job.application_deadline),
   };
 }
@@ -367,6 +443,7 @@ function fromPage(url, html) {
         position: clean(posting.title),
         location: formatJobLocation(posting.jobLocation) ?? (remote ? 'Remote' : null),
         work_mode: remote ? 'remote' : null,
+        salary: salaryFromJsonLd(posting.baseSalary) ?? salaryFromText(htmlToText(decodeEntities(String(posting.description ?? '')))),
       },
       deadline: isoDay(posting.validThrough),
     };
@@ -449,6 +526,7 @@ async function autofill(url, { useClaude = true } = {}) {
     html = (await (await fetchPublic(url)).text()).slice(0, MAX_PAGE_BYTES);
     result = fromApple(url, html) ?? fromPage(url, html);
   }
+  result.fields.salary ??= (await ashbySalary(url)) ?? (html ? salaryFromText(htmlToText(html)) : null);
   result.fields = compact(result.fields);
 
   // Claude fallback, only when the free path came up short and the page has readable text.
@@ -458,7 +536,7 @@ async function autofill(url, { useClaude = true } = {}) {
   if (useClaude && claude && incomplete && text?.length >= MIN_PAGE_TEXT) {
     const ai = await extractWithClaude(text, url.href);
     if (ai.fields.company || ai.fields.position) {
-      return { source: 'claude', fields: { ...result.fields, ...ai.fields }, deadline: ai.deadline ?? result.deadline };
+      return { source: 'claude', fields: { ...result.fields, ...ai.fields, salary: result.fields.salary ?? ai.fields.salary }, deadline: ai.deadline ?? result.deadline };
     }
     // Claude read the page and found no job: drop the title-based guesses rather than return junk.
     if (ai.notJobPosting && result.source === 'page-title') return { ...result, fields: {} };
@@ -508,8 +586,9 @@ const JOB_SCHEMA = {
     location: nullable({ type: 'string' }),
     work_mode: nullable({ type: 'string', enum: WORK_MODES }),
     deadline: nullable({ type: 'string', format: 'date' }),
+    salary: nullable({ type: 'string' }),
   },
-  required: ['is_job_posting', 'company', 'position', 'location', 'work_mode', 'deadline'],
+  required: ['is_job_posting', 'company', 'position', 'location', 'work_mode', 'deadline', 'salary'],
   additionalProperties: false,
 };
 
@@ -521,6 +600,7 @@ Fields:
 - location: "City, ST" for US locations, "City, Country" elsewhere. "Remote" if fully remote with no location. If several locations are listed, give the first followed by " (+N more)".
 - work_mode: "remote", "hybrid", or "onsite", only when the posting says so.
 - deadline: the application closing date as YYYY-MM-DD, only if one is explicitly stated. Not the posting date or start date.
+- salary: the base pay range if stated, written like "$150k – $190k" (yearly) or "$50 – $60/hr" (hourly). Use the first range if there are several. Not equity or bonus.
 - is_job_posting: false if the text is not a job posting (an error page, a login page, a list of many jobs).
 
 Use null for anything the text doesn't state. Never guess.`;
@@ -554,8 +634,8 @@ async function extractWithClaude(text, sourceUrl) {
   const block = response.content.find((b) => b.type === 'text');
   const data = JSON.parse(block.text);
   if (!data.is_job_posting) return { fields: {}, deadline: null, notJobPosting: true };
-  const { company, position, location, work_mode } = data;
-  return { fields: compact({ company, position, location, work_mode }), deadline: isoDay(data.deadline) };
+  const { company, position, location, work_mode, salary } = data;
+  return { fields: compact({ company, position, location, work_mode, salary }), deadline: isoDay(data.deadline) };
 }
 
 // Maps Claude API failures to messages the user can act on.

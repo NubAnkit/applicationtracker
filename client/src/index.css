@@ -1531,6 +1531,15 @@ textarea.input {
   font-size: var(--text-xl);
 }
 
+.crops__salary {
+  white-space: nowrap;
+}
+
+.detail__salary {
+  font-weight: 700;
+  color: var(--leaf-dark);
+}
+
 .detail__meta {
   display: flex;
   flex-wrap: wrap;

@@ -13,7 +13,7 @@ const SOURCE_LABELS = {
   claude: 'Claude reading the posting',
 }
 
-const FIELD_LABELS: Record<string, string> = { company: 'company', position: 'position', location: 'location', work_mode: 'work mode' }
+const FIELD_LABELS: Record<string, string> = { company: 'company', position: 'position', location: 'location', work_mode: 'work mode', salary: 'salary' }
 
 // "https://www.linkedin.com/jobs/view/123" → "linkedin.com"
 const hostOf = (url: string) => {
