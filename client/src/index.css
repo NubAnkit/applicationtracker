@@ -967,38 +967,9 @@ main {
 
 /* ---------- Crop guide ---------- */
 
-.legend {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 16px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
 
-.legend li {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  padding: 12px 6px;
-  text-align: center;
-  background: var(--paper);
-  box-shadow:
-    0 -2px 0 0 var(--parchment-dark),
-    0 2px 0 0 var(--parchment-dark),
-    -2px 0 0 0 var(--parchment-dark),
-    2px 0 0 0 var(--parchment-dark);
-}
 
-.legend .chip {
-  max-width: 100%;
-  white-space: normal;
-}
 
-.legend__crop {
-  font-size: var(--text-sm);
-  color: var(--ink-soft);
-}
 
 /* ---------- Utilities ---------- */
 
@@ -1630,22 +1601,9 @@ textarea.input {
 
 /* ---------- Crop guide ---------- */
 
-.crop-guide summary {
-  list-style: none;
-  margin-bottom: 20px;
-}
 
-.crop-guide summary::-webkit-details-marker {
-  display: none;
-}
 
-.crop-guide summary::before {
-  content: '▸';
-}
 
-.crop-guide[open] summary::before {
-  content: '▾';
-}
 
 /* ---------- Dashboard ---------- */
 
@@ -2312,10 +2270,6 @@ textarea.input {
   .panel__header {
     left: 12px;
     right: 12px;
-  }
-
-  .legend {
-    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
   }
 }
 

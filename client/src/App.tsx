@@ -3,12 +3,9 @@ import { AUTH_REQUIRED_EVENT, api } from './api'
 import { CropIcon } from './components/CropIcon'
 import { Login } from './components/Login'
 import { Modal } from './components/Modal'
-import { Panel } from './components/Panel'
 import { SettingsForm } from './components/SettingsForm'
-import { StatusChip } from './components/StatusChip'
 import { daysUntil } from './format'
 import { SettingsContext } from './settingsContext'
-import { STAGES } from './stages'
 import type { Settings } from './types'
 import { ApplicationsView } from './views/ApplicationsView'
 import { ContactsView } from './views/ContactsView'
@@ -130,12 +127,7 @@ function App() {
         </nav>
 
         <main>
-          {tab === 'applications' && (
-            <>
-              <ApplicationsView />
-              <CropGuide />
-            </>
-          )}
+          {tab === 'applications' && <ApplicationsView />}
 
           {tab === 'dashboard' && <DashboardView />}
           {tab === 'upcoming' && <UpcomingView />}
@@ -171,25 +163,6 @@ function App() {
 
 // Cents for normal amounts, more digits while spend is still tiny.
 const formatUsd = (v: number) => `$${v >= 1 ? v.toFixed(2) : v.toFixed(4)}`
-
-function CropGuide() {
-  return (
-    <details className="crop-guide">
-      <summary className="btn">Crop guide</summary>
-      <Panel>
-        <ul className="legend">
-          {STAGES.map((s) => (
-            <li key={s.key}>
-              <CropIcon stage={s.key} size={48} />
-              <StatusChip stage={s.key} />
-              <span className="legend__crop">{s.crop}</span>
-            </li>
-          ))}
-        </ul>
-      </Panel>
-    </details>
-  )
-}
 
 
 export default App
