@@ -793,7 +793,10 @@ app.post('/api/applications', async (req, res) => {
     if (savedUrl) await tx.execute({ sql: 'DELETE FROM saved_links WHERE url = ?', args: [savedUrl] });
     await tx.commit();
     const { rows } = await db.execute({ sql: `${APPLICATION_SELECT} WHERE a.id = ?`, args: [id] });
-    res.status(201).json(rows[0]);
+    // The same job saved under a different link (e.g. LinkedIn): the client offers to remove it.
+    const key = jobKey(data.company, data.position);
+    const saved = key ? (await db.execute('SELECT id, url, company, position, created_at FROM saved_links')).rows : [];
+    res.status(201).json({ ...rows[0], similar_saved: saved.filter((s) => jobKey(s.company, s.position) === key) });
   } finally {
     tx.close();
   }

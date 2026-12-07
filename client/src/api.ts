@@ -47,7 +47,9 @@ export const api = {
   updateSettings: (data: Partial<Settings>) => request<Settings>('/settings', send('PATCH', data)),
 
   listApplications: () => request<Application[]>('/applications'),
-  createApplication: (data: ApplicationInput) => request<Application>('/applications', send('POST', data)),
+  // similar_saved: To Apply entries with the same company and title under a different link.
+  createApplication: (data: ApplicationInput) =>
+    request<Application & { similar_saved?: SavedLink[] }>('/applications', send('POST', data)),
   updateApplication: (id: number, data: ApplicationInput) => request<Application>(`/applications/${id}`, send('PATCH', data)),
   deleteApplication: (id: number) => request<void>(`/applications/${id}`, { method: 'DELETE' }),
   getHistory: (id: number) => request<HistoryEntry[]>(`/applications/${id}/history`),

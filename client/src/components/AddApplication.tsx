@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api } from '../api'
 import { todayISO } from '../format'
 import { useSettings } from '../settingsContext'
-import type { Application, ApplicationInput, AutofillResult } from '../types'
+import type { Application, ApplicationInput, AutofillResult, SavedLink } from '../types'
 import { ApplicationForm } from './ApplicationForm'
 
 const SOURCE_LABELS = {
@@ -17,7 +17,7 @@ const FIELD_LABELS: Record<string, string> = { company: 'company', position: 'po
 type Mode = 'link' | 'text'
 
 interface Props {
-  onCreated: (app: Application) => void
+  onCreated: (app: Application & { similar_saved?: SavedLink[] }) => void
   // Start from a saved link: prefilled and autofilled as soon as the form opens.
   start?: { url: string; company?: string | null; position?: string | null }
 }

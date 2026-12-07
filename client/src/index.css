@@ -854,6 +854,26 @@ main {
   cursor: pointer;
 }
 
+/* Popup after planting: To Apply entries that look like the same job. */
+.lookalikes {
+  margin: 8px 0 16px;
+  padding-left: 18px;
+}
+
+.lookalikes li + li {
+  margin-top: 4px;
+}
+
+.lookalikes a {
+  color: var(--ink);
+}
+
+.lookalikes__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 /* ---------- Company logos ---------- */
 
 .company-cell {
