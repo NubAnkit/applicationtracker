@@ -3,6 +3,7 @@ import { AUTH_REQUIRED_EVENT, api } from './api'
 import { CropIcon } from './components/CropIcon'
 import { Login } from './components/Login'
 import { Modal } from './components/Modal'
+import { ResumePanel } from './components/ResumePanel'
 import { SettingsForm } from './components/SettingsForm'
 import { daysUntil } from './format'
 import { SettingsContext } from './settingsContext'
@@ -31,6 +32,7 @@ function App() {
   const [authEnabled, setAuthEnabled] = useState(false)
   const [settings, setSettings] = useState<Settings | null>(null)
   const [showSettings, setShowSettings] = useState(false)
+  const [showResume, setShowResume] = useState(false)
 
   useEffect(() => {
     api.session().then(
@@ -98,6 +100,9 @@ function App() {
         {header}
 
         <div className="account-bar">
+          <button className="btn btn--small" onClick={() => setShowResume(true)}>
+            Resume
+          </button>
           <button className="btn btn--small" onClick={() => setShowSettings(true)} disabled={!settings}>
             Settings
           </button>
@@ -143,6 +148,12 @@ function App() {
             Claude usage: <strong>{formatUsd(usage.month)}</strong> this month · <strong>{formatUsd(usage.total)}</strong> total (
             {usage.calls} {usage.calls === 1 ? 'call' : 'calls'})
           </footer>
+        )}
+
+        {showResume && (
+          <Modal title="Your resume" onClose={() => setShowResume(false)}>
+            <ResumePanel />
+          </Modal>
         )}
 
         {showSettings && settings && (

@@ -154,3 +154,12 @@ export interface BoardResult {
   jobs: BoardJob[]
 }
 
+
+// An uploaded resume (the file itself is fetched from /api/resumes/:id/file).
+export interface Resume {
+  id: number
+  filename: string
+  mime: string
+  size: number // bytes
+  uploaded_at: string // UTC "YYYY-MM-DD HH:MM:SS"
+}

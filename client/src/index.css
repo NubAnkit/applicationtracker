@@ -904,6 +904,79 @@ main {
   color: var(--leaf-dark);
 }
 
+/* ---------- Resume ---------- */
+
+.resume {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+
+.resume__current {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 12px 14px;
+  background: var(--paper);
+  box-shadow:
+    0 -2px 0 0 var(--parchment-dark),
+    0 2px 0 0 var(--parchment-dark),
+    -2px 0 0 0 var(--parchment-dark),
+    2px 0 0 0 var(--parchment-dark);
+}
+
+.resume__label {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.resume__name {
+  font-weight: 700;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.resume__actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.resume__hint {
+  margin: -4px 0 0;
+  font-size: var(--text-sm);
+}
+
+.resume__earlier {
+  width: 100%;
+}
+
+.resume__earlier summary {
+  font-weight: 700;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.resume__earlier ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.resume__earlier li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 4px 0;
+}
+
+.resume__earlier li .btn {
+  margin-left: auto;
+}
+
 /* ---------- Company logos ---------- */
 
 .company-cell {

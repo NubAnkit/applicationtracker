@@ -73,6 +73,7 @@ practice_problems  id, name (unique, case-insensitive), topic, created_at
 practice_attempts  id, problem_id, attempted_on, guessed_pattern, actual_pattern,
                    result (alone|hints|solution), hints, guess_correct (1/0/null), takeaway
 saved_links    id, url (normalized, unique), company, position, created_at
+resumes        id, filename, mime, size, data (BLOB, the file), uploaded_at
 contacts       id, company (required for new contacts), name, role, link (URL or email),
                last_contacted_on, notes, created_at, updated_at
                (older databases also have unused relationship, channel, status,
@@ -149,6 +150,10 @@ A single shared password (`APP_PASSWORD`). `POST /api/login` sets a signed (HMAC
 Locally, leaving `APP_PASSWORD` unset disables the gate. In production (`NODE_ENV=production`, set by the Dockerfile) the server refuses to start without `APP_PASSWORD`, `SESSION_SECRET`, and `TURSO_DATABASE_URL`.
 
 **Settings:** `GET/PATCH /api/settings` holds the default position prefilled on new applications and the job board matching terms (roles you want, titles to skip, locations) (one row; a `default_account_email` column remains but is no longer used). Per-person profiles existed briefly and were removed; a startup migration converts a profiles-format database back (keeps the first profile's settings, drops `users` and `user_id`, restores globally unique practice problem names).
+
+## Resume
+
+A **Resume** button beside Settings opens "Your resume": the newest upload is the current resume (open in a new tab, Download, Delete), with "Upload a new version" and earlier versions folded below (open, ✕). PDF or Word (.docx), up to 5 MB. Files live in the `resumes` table rather than on disk, since Render's free disk is wiped on every deploy. `POST /api/resumes` takes the raw file as the body with its name in `X-Filename` (URI-encoded); the type is decided by the first bytes (`%PDF` or `PK`), not the browser's claim. `GET /api/resumes` lists them, `GET /api/resumes/:id/file` serves one (PDFs inline unless `?download`, `nosniff`, `no-store`), `DELETE /api/resumes/:id` removes one. All behind the login. Oversized bodies get a 413 with a readable message.
 
 ## Views (in build priority)
 

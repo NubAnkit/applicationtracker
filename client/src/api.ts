@@ -10,6 +10,7 @@ import type {
   HistoryEntry,
   PracticeAttempt,
   PracticeProblem,
+  Resume,
   SavedLink,
   Settings,
   SimilarApplication,
@@ -67,6 +68,17 @@ export const api = {
   createEvent: (data: EventInput) => request<AppEvent>('/events', send('POST', data)),
   updateEvent: (id: number, data: EventInput) => request<AppEvent>(`/events/${id}`, send('PATCH', data)),
   deleteEvent: (id: number) => request<void>(`/events/${id}`, { method: 'DELETE' }),
+
+  listResumes: () => request<Resume[]>('/resumes'),
+  // Sent as the raw file; the server checks it's a PDF or .docx by its first bytes.
+  uploadResume: (file: File) =>
+    request<Resume>('/resumes', {
+      method: 'POST',
+      body: file,
+      headers: { 'content-type': file.type || 'application/octet-stream', 'x-filename': encodeURIComponent(file.name) },
+    }),
+  deleteResume: (id: number) => request<void>(`/resumes/${id}`, { method: 'DELETE' }),
+  resumeFileUrl: (id: number, download = false) => `/api/resumes/${id}/file${download ? '?download' : ''}`,
 
   listSavedLinks: () => request<SavedLink[]>('/saved-links'),
   saveLinks: (text: string) =>

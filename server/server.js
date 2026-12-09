@@ -101,6 +101,16 @@ async function initSchema() {
       position TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     )`,
+    // Uploaded resumes, newest first is the current one. Stored in the database because Render's
+    // free disk is wiped on every deploy.
+    `CREATE TABLE IF NOT EXISTS resumes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      filename TEXT NOT NULL,
+      mime TEXT NOT NULL,
+      size INTEGER NOT NULL,
+      data BLOB NOT NULL,
+      uploaded_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`,
     `CREATE TABLE IF NOT EXISTS contacts (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
@@ -1354,6 +1364,60 @@ app.post('/api/job-board/status', async (req, res) => {
   });
 });
 
+// Resumes: upload the latest version, open or download it, keep earlier ones.
+
+const RESUME_MAX_BYTES = 5 * 1024 * 1024;
+const RESUME_TYPES = {
+  pdf: { mime: 'application/pdf', magic: '%PDF' },
+  docx: { mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', magic: 'PK' },
+};
+
+app.get('/api/resumes', async (req, res) => {
+  const { rows } = await db.execute('SELECT id, filename, mime, size, uploaded_at FROM resumes ORDER BY uploaded_at DESC, id DESC');
+  res.json(rows);
+});
+
+// The file is the raw request body; its name comes in the X-Filename header (URI-encoded).
+// The type is decided by the file's first bytes, not by what the browser claims.
+app.post('/api/resumes', express.raw({ type: () => true, limit: RESUME_MAX_BYTES }), async (req, res) => {
+  const data = Buffer.isBuffer(req.body) ? req.body : null;
+  if (!data?.length) return res.status(400).json({ error: 'Choose a file to upload.' });
+  const kind = Object.values(RESUME_TYPES).find((t) => data.subarray(0, t.magic.length).toString('latin1') === t.magic);
+  if (!kind) return res.status(400).json({ error: 'Upload a PDF or Word (.docx) file.' });
+  let filename = 'resume';
+  try {
+    filename = decodeURIComponent(String(req.headers['x-filename'] ?? '')).replace(/[\\/\r\n"]/g, '').trim().slice(0, 200) || filename;
+  } catch {
+    // Malformed name: keep the default.
+  }
+  const { rows } = await db.execute({
+    sql: 'INSERT INTO resumes (filename, mime, size, data) VALUES (?, ?, ?, ?) RETURNING id, filename, mime, size, uploaded_at',
+    args: [filename, kind.mime, data.length, data],
+  });
+  res.status(201).json(rows[0]);
+});
+
+// ?download makes the browser save it; otherwise PDFs open in the tab.
+app.get('/api/resumes/:id/file', async (req, res) => {
+  const { rows } = await db.execute({ sql: 'SELECT filename, mime, data FROM resumes WHERE id = ?', args: [Number(req.params.id)] });
+  if (rows.length === 0) return res.status(404).json({ error: 'Not found' });
+  const { filename, mime, data } = rows[0];
+  const inline = mime === RESUME_TYPES.pdf.mime && req.query.download === undefined;
+  res.set({
+    'Content-Type': mime,
+    'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename="${filename.replace(/[^\x20-\x7e]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(filename)}`,
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': 'private, no-store',
+  });
+  res.send(Buffer.from(data));
+});
+
+app.delete('/api/resumes/:id', async (req, res) => {
+  const result = await db.execute({ sql: 'DELETE FROM resumes WHERE id = ?', args: [Number(req.params.id)] });
+  if (result.rowsAffected === 0) return res.status(404).json({ error: 'Not found' });
+  res.status(204).end();
+});
+
 // Contacts (people reached out to)
 
 function checkContact(data) {
@@ -1558,6 +1622,9 @@ app.use(express.static(clientDist));
 app.get('/{*splat}', (req, res) => res.sendFile(path.join(clientDist, 'index.html')));
 
 app.use((err, req, res, next) => {
+  // Body parser errors carry their own status: a resume over the size limit, malformed JSON.
+  if (err.type === 'entity.too.large') return res.status(413).json({ error: 'That file is too large. The limit is 5 MB.' });
+  if (err.status >= 400 && err.status < 500) return res.status(err.status).json({ error: err.expose ? err.message : 'Bad request' });
   console.error(err);
   res.status(500).json({ error: 'Internal server error' });
 });
