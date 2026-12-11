@@ -417,11 +417,32 @@ async function ashbySalary(url) {
   }
 }
 
+// Companies that host Greenhouse jobs on their own site keep the job id in the link (?gh_jid=123).
+// The board name isn't in the link, so guess it from the site's name: www.pinterestcareers.com → pinterest.
+// Job ids are unique across Greenhouse, so a wrong guess is a 404, not another company's job.
+async function fetchEmbeddedGreenhouse(url) {
+  const id = url.searchParams.get('gh_jid');
+  if (!/^\d+$/.test(id ?? '')) return null;
+  const site = url.hostname.split('.').at(-2) ?? '';
+  const boards = new Set([site.replace(/-?(careers|jobs)$/, ''), site]);
+  for (const board of boards) {
+    if (!board) continue;
+    try {
+      return await fetchPublic(new URL(`https://boards-api.greenhouse.io/v1/boards/${board}/jobs/${id}?pay_transparency=true`));
+    } catch {
+      // Not that board; try the next guess, then the page itself.
+    }
+  }
+  return null;
+}
+
 async function fromGreenhouse(url) {
   // job-boards.greenhouse.io/{board}/jobs/{id} or boards.greenhouse.io/{board}/jobs/{id}
   const m = url.hostname.match(/(^|\.)greenhouse\.io$/) && url.pathname.match(/^\/([^/]+)\/jobs\/(\d+)/);
-  if (!m) return null;
-  const res = await fetchPublic(new URL(`https://boards-api.greenhouse.io/v1/boards/${m[1]}/jobs/${m[2]}?pay_transparency=true`));
+  const res = m
+    ? await fetchPublic(new URL(`https://boards-api.greenhouse.io/v1/boards/${m[1]}/jobs/${m[2]}?pay_transparency=true`))
+    : await fetchEmbeddedGreenhouse(url);
+  if (!res) return null;
   const job = await res.json();
   // Pay ranges may be listed per zone; the first is shown. Otherwise look in the description.
   const pay = job.pay_input_ranges?.[0];
@@ -1593,6 +1614,16 @@ app.get('/api/usage', async (req, res) => {
   res.json(rows[0]);
 });
 
+// Says why a page couldn't be read, when the site's response makes it clear.
+function pageErrorMessage(url, err) {
+  const status = Number(err.message.match(/^HTTP (\d+)$/)?.[1]);
+  const site = url.hostname.replace(/^www\./, '');
+  if (status === 429 || status === 999) return `${site} is limiting automatic lookups right now. Wait a minute and try again, or fill it in by hand.`;
+  if (status === 401 || status === 403) return `${site} blocks automatic lookups. Fill it in by hand.`;
+  if (status === 404 || status === 410) return 'That posting is gone (page not found). Check the link, or fill it in by hand.';
+  return "Couldn't load that page. Check the link, or fill it in by hand.";
+}
+
 app.post('/api/autofill', async (req, res) => {
   let url;
   try {
@@ -1610,7 +1641,7 @@ app.post('/api/autofill', async (req, res) => {
     res.json(result);
   } catch (err) {
     console.error('autofill failed:', url.href, err.message);
-    res.status(502).json({ error: claudeErrorMessage(err) ?? "Couldn't load that page. Check the link, or fill it in by hand." });
+    res.status(502).json({ error: claudeErrorMessage(err) ?? pageErrorMessage(url, err) });
   }
 });
 

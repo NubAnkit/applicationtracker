@@ -130,12 +130,13 @@ Free extraction runs first, with no AI and no API key needed:
 
 1. User pastes a job URL in the add form.
 2. Server tries, in order:
-   - **Greenhouse public API** for `greenhouse.io` job links (their pages don't embed job data).
+   - **Greenhouse public API** for `greenhouse.io` job links (their pages don't embed job data), and for company sites whose link carries a Greenhouse job id (`?gh_jid=`, e.g. `pinterestcareers.com`), guessing the board name from the domain. If no guess matches, the page itself is tried.
    - **Apple's embedded router data** for `jobs.apple.com` (no JSON-LD there).
    - **schema.org `JobPosting` JSON-LD** embedded in the page (Lever, Workday, many career sites). Workday's `hiringOrganization` is an internal legal entity, so the company comes from the subdomain instead.
    - **Salary**, alongside the above: Greenhouse's `pay_input_ranges` (`?pay_transparency=true`, first zone), Ashby's published compensation (`posting-api/job-board/{slug}?includeCompensation=true`, matched by job id), JSON-LD `baseSalary` (yearly or hourly), else the first "$X – $Y" range in the posting's text (handles `$272,000 - $320,000`, `$211.4K`, `$150-200k`, LinkedIn's `$120,000.00/yr`, hourly; skips "million" amounts and numbers too small to be pay). Claude's extraction also returns a salary. Shown as editable text like "$272k – $320k".
    - **Page metadata** as a partial last resort, e.g. Oracle HCM: "Apply for a X job at Y" descriptions, then titles with "Jobs" / "Careers at Y" segments stripped.
 3. Client prefills the form and says which source was used; the user reviews and saves. Nothing is saved automatically. Postings' closing dates (`validThrough` / `application_deadline`) are not added as events: they're usually just listing expiry, and the user has typically already applied.
+   When a page can't be loaded, the error says why if the site's response shows it: rate limited (429/999), blocked (401/403), or gone (404/410).
 4. Server-side fetching refuses private/internal addresses on every redirect hop.
 
 **Claude fallback** (`claude-haiku-5-5`, structured JSON output, effort `low`), only when `ANTHROPIC_API_KEY` is set:
