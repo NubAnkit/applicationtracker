@@ -213,7 +213,7 @@ export function JobBoardBrowser({ onSaved }: { onSaved: () => void }) {
             type="url"
             required
             aria-label="Job board link"
-            placeholder="https://jobs.ashbyhq.com/notion · Greenhouse and Lever boards work too"
+            placeholder="https://jobs.ashbyhq.com/notion · Greenhouse, Lever, and some company sites work too"
             value={url}
             onChange={(e) => setUrl(e.target.value)}
           />

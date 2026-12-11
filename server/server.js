@@ -417,16 +417,21 @@ async function ashbySalary(url) {
   }
 }
 
+const siteDomain = (hostname) => hostname.toLowerCase().split('.').slice(-2).join('.');
+
+// Likely Greenhouse board names for a company's own site: www.pinterestcareers.com → pinterest, pinterestcareers.
+function greenhouseGuesses(url) {
+  const site = siteDomain(url.hostname).split('.')[0];
+  return [...new Set([site.replace(/-?(careers|jobs)$/, ''), site])].filter(Boolean);
+}
+
 // Companies that host Greenhouse jobs on their own site keep the job id in the link (?gh_jid=123).
-// The board name isn't in the link, so guess it from the site's name: www.pinterestcareers.com → pinterest.
+// The board name isn't in the link, so guess it from the site's name.
 // Job ids are unique across Greenhouse, so a wrong guess is a 404, not another company's job.
 async function fetchEmbeddedGreenhouse(url) {
   const id = url.searchParams.get('gh_jid');
   if (!/^\d+$/.test(id ?? '')) return null;
-  const site = url.hostname.split('.').at(-2) ?? '';
-  const boards = new Set([site.replace(/-?(careers|jobs)$/, ''), site]);
-  for (const board of boards) {
-    if (!board) continue;
+  for (const board of greenhouseGuesses(url)) {
     try {
       return await fetchPublic(new URL(`https://boards-api.greenhouse.io/v1/boards/${board}/jobs/${id}?pay_transparency=true`));
     } catch {
@@ -1174,7 +1179,8 @@ function parseBoardUrl(link) {
     const s = url.searchParams.get('for') ?? (first !== 'embed' ? first : null);
     return slug(s) && { kind: 'greenhouse', slug: s };
   }
-  return null;
+  // Anything else may be a company's own careers site.
+  return host.includes('.') ? { kind: 'site', url } : null;
 }
 
 const titleCase = (s) => s.replace(/[-_.]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
@@ -1187,6 +1193,21 @@ async function getJson(url) {
 }
 
 const workplaceOf = (text) => (/remote/i.test(text ?? '') ? 'remote' : /hybrid/i.test(text ?? '') ? 'hybrid' : /on-?site|in.?office/i.test(text ?? '') ? 'onsite' : null);
+
+// A company's own careers site backed by Greenhouse (e.g. pinterestcareers.com). The board name is a
+// guess, so it only counts if that board's jobs link back to the same site.
+async function fetchSiteBoard(url) {
+  for (const slug of greenhouseGuesses(url)) {
+    try {
+      const board = await fetchBoard({ kind: 'greenhouse', slug });
+      const own = (j) => URL.canParse(j.url) && siteDomain(new URL(j.url).hostname) === siteDomain(url.hostname);
+      if (board.jobs.some(own)) return board;
+    } catch (err) {
+      if (err.status !== 404) throw err;
+    }
+  }
+  return null;
+}
 
 // Every board becomes: { id, title, team, locations[], workplace, country, url, posted, type }
 async function fetchBoard({ kind, slug }) {
@@ -1211,7 +1232,7 @@ async function fetchBoard({ kind, slug }) {
       id: String(j.id),
       title: j.title,
       team: null,
-      locations: [j.location?.name].filter(Boolean),
+      locations: (j.location?.name ?? '').split(';').map((l) => l.trim()).filter(Boolean),
       workplace: workplaceOf(j.location?.name),
       country: null,
       url: j.absolute_url,
@@ -1300,12 +1321,14 @@ For every posting return: relevant (true if it's a role they'd plausibly apply t
 const MAX_RANKED = 80;
 
 app.post('/api/job-board', async (req, res) => {
-  const board = parseBoardUrl(String(req.body?.url ?? ''));
-  if (!board) return res.status(400).json({ error: 'Paste a job board link from Ashby, Greenhouse, or Lever, e.g. https://jobs.ashbyhq.com/notion' });
+  const board = parseBoardUrl(String(req.body?.url ?? '').trim());
+  if (!board) return res.status(400).json({ error: 'Paste a job board link, e.g. https://jobs.ashbyhq.com/notion' });
 
   let company, jobs;
   try {
-    ({ company, jobs } = await fetchBoard(board));
+    const found = board.kind === 'site' ? await fetchSiteBoard(board.url) : await fetchBoard(board);
+    if (!found) return res.status(400).json({ error: "Couldn't find a job board behind that site. Boards on Ashby, Greenhouse, or Lever work, and company sites that run on Greenhouse." });
+    ({ company, jobs } = found);
   } catch (err) {
     return res.status(err.status === 404 ? 404 : 502).json({ error: err.status === 404 ? "Couldn't find that job board." : "Couldn't load that job board right now." });
   }
@@ -1366,7 +1389,7 @@ app.post('/api/job-board', async (req, res) => {
     };
   });
   out.sort((a, b) => Number(b.relevant) - Number(a.relevant) || (b.score ?? 0) - (a.score ?? 0) || (b.posted ?? '').localeCompare(a.posted ?? ''));
-  res.json({ company, source: board.kind, total: jobs.length, ranked, note, jobs: out });
+  res.json({ company, source: board.kind === 'site' ? 'greenhouse' : board.kind, total: jobs.length, ranked, note, jobs: out });
 });
 
 // Which of these job links are already saved or applied to. Lets the client refresh the badges on
